@@ -2,75 +2,120 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Tạo Snippet - Lumi SQL" 
-        Height="420" Width="600"
+        Height="460" Width="620"
+        MinHeight="380" MinWidth="480"
         WindowStartupLocation="CenterScreen"
         WindowStyle="ToolWindow"
         ResizeMode="CanResizeWithGrip"
-        Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"
-        Foreground="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}"
+        Background="{StaticResource AppBackgroundBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
         FontFamily="Segoe UI" FontSize="12">
 
-    <Grid Margin="16">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/LumiSqlFormatter;component/UI/Styles/ThemeStyles.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Grid Margin="14">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Header -->
-        <Border Grid.Row="0" Margin="0,0,0,14" Padding="2,2,2,8" BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}" BorderThickness="0,0,0,1">
-            <TextBlock Text="Tạo mới Snippet từ Editor" FontWeight="SemiBold" FontSize="13"/>
+        <!-- Header Card -->
+        <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Padding="12,10" Margin="0,0,0,10">
+            <StackPanel Orientation="Horizontal">
+                <Border Width="30" Height="30" CornerRadius="7" Background="{StaticResource PrimarySoftBrush}" BorderBrush="{StaticResource PrimarySoftBorderBrush}" BorderThickness="1" Margin="0,0,10,0" VerticalAlignment="Center">
+                    <Path Data="M 13,2 L 4,14 H 12 L 11,22 L 20,10 H 12 Z"
+                          Stroke="{StaticResource PrimaryBrush}" StrokeThickness="1.6" StrokeLineJoin="Round"
+                          Width="15" Height="15" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Tạo mới Snippet từ Editor" FontWeight="SemiBold" FontSize="13.5" Foreground="{StaticResource TextPrimaryBrush}"/>
+                    <TextBlock Text="Gán phím tắt để mở rộng nhanh đoạn mã T-SQL bằng phím Tab" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,1,0,0"/>
+                </StackPanel>
+            </StackPanel>
         </Border>
 
-        <!-- Shortcut & Description Inputs -->
-        <Grid Grid.Row="1" Margin="0,0,0,10">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="130"/>
-                <ColumnDefinition Width="16"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
+        <!-- Main Form Card -->
+        <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="14">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
 
-            <StackPanel Grid.Column="0">
-                <TextBlock Text="Prefix (Phím tắt):" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                <TextBox x:Name="ShortcutBox" Text="{Binding Prefix, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
-                         Height="26" VerticalContentAlignment="Center" FontWeight="Bold"
-                         ToolTip="Tiền tố / phím tắt khi gõ trong editor (vd: adrop, ss, ct)"/>
-            </StackPanel>
+                <!-- Shortcut & Description Inputs -->
+                <Grid Grid.Row="0" Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="150"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="2">
-                <TextBlock Text="Mô tả (Description):" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                <TextBox Text="{Binding Description, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
-                         Height="26" VerticalContentAlignment="Center"
-                         ToolTip="Mô tả chức năng snippet"/>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Prefix (Phím tắt)" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5"/>
+                        <TextBox x:Name="ShortcutBox" Style="{StaticResource ModernTextBoxStyle}"
+                                 Text="{Binding Prefix, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 Height="30" FontFamily="Consolas, Segoe UI" FontWeight="Bold"
+                                 ToolTip="Tiền tố / phím tắt khi gõ trong editor (vd: adrop, ss, ct)"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Mô tả (Description)" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5"/>
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}"
+                                 Text="{Binding Description, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 Height="30"
+                                 ToolTip="Mô tả chức năng snippet"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Template Text Editor -->
+                <Grid Grid.Row="1">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0" Margin="0,0,0,6">
+                        <TextBlock Text="Body (Code Template)" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                        <Button Style="{StaticResource SecondaryButtonStyle}" Content="Chèn $CURSOR$" Click="InsertCursor_Click" Focusable="False"
+                                HorizontalAlignment="Right" Padding="10,3" FontSize="11"/>
+                    </Grid>
+
+                    <Border Grid.Row="1"
+                            Background="{Binding EditorBackground}"
+                            BorderBrush="{StaticResource BorderStrongBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6">
+                        <TextBox x:Name="BodyTextBox"
+                                 Text="{Binding Body, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 FontFamily="Consolas, 'Cascadia Code', Courier New" FontSize="13"
+                                 AcceptsReturn="True" AcceptsTab="True"
+                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                 Background="Transparent" Foreground="{Binding EditorForeground}"
+                                 CaretBrush="{Binding EditorForeground}"
+                                 BorderThickness="0" Padding="10,8"/>
+                    </Border>
+                </Grid>
+
+                <!-- Status / Validation Message -->
+                <TextBlock Grid.Row="2" Text="{Binding StatusMessage}" Foreground="{StaticResource DangerBrush}" FontWeight="Medium" Margin="0,8,0,0" TextWrapping="Wrap"/>
+            </Grid>
+        </Border>
+
+        <!-- Action Footer -->
+        <Grid Grid.Row="2" Margin="0,12,0,0">
+            <TextBlock Text="Nhấn Esc để đóng" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Style="{StaticResource SecondaryButtonStyle}" Content="Hủy" Command="{Binding CancelCommand}" Width="84" Height="30" Margin="0,0,8,0"/>
+                <Button Style="{StaticResource PrimaryButtonStyle}" Content="Lưu Snippet" Command="{Binding SaveCommand}" Width="124" Height="30" IsDefault="True"/>
             </StackPanel>
         </Grid>
-
-        <!-- Template Text Editor -->
-        <DockPanel Grid.Row="2" Margin="0,0,0,10">
-            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
-                <TextBlock Text="Body (Code Template):" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                <Button Content="Chèn $CURSOR$" Click="InsertCursor_Click" Focusable="False" 
-                        HorizontalAlignment="Right" Padding="8,2" FontSize="11"/>
-            </DockPanel>
-
-            <TextBox x:Name="BodyTextBox" Text="{Binding Body, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
-                     FontFamily="Consolas, Courier New" FontSize="13"
-                     AcceptsReturn="True" AcceptsTab="True"
-                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
-                     Background="{Binding EditorBackground}" Foreground="{Binding EditorForeground}" Padding="6"/>
-        </DockPanel>
-
-        <!-- Status Message -->
-        <TextBlock Grid.Row="3" Text="{Binding StatusMessage}" Foreground="#D32F2F" FontWeight="Medium" Margin="0,0,0,8" TextWrapping="Wrap"/>
-
-        <!-- Action Buttons -->
-        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button Content="Hủy" Command="{Binding CancelCommand}" Width="80" Height="28" Margin="0,0,10,0"/>
-            <Button Content="Lưu Snippet" Command="{Binding SaveCommand}" 
-                    Width="120" Height="28" FontWeight="SemiBold"
-                    IsDefault="True"/>
-        </StackPanel>
     </Grid>
 </Window>

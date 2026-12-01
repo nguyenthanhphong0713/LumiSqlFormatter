@@ -4,13 +4,13 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              mc:Ignorable="d" 
-             d:DesignHeight="260" d:DesignWidth="520"
-             Width="520" Height="240"
+             d:DesignHeight="260" d:DesignWidth="540"
+             Width="540" Height="250"
              FontFamily="Segoe UI" FontSize="12">
 
-    <Border x:Name="MainBorder" BorderBrush="#1E88E5" BorderThickness="1.5" Background="#252526" CornerRadius="4">
+    <Border x:Name="MainBorder" BorderBrush="#334155" BorderThickness="1" Background="#1E293B" CornerRadius="8">
         <Border.Effect>
-            <DropShadowEffect BlurRadius="10" Direction="315" ShadowDepth="3" Opacity="0.5"/>
+            <DropShadowEffect BlurRadius="16" Direction="270" ShadowDepth="4" Opacity="0.35"/>
         </Border.Effect>
 
         <Grid>
@@ -20,37 +20,67 @@
             </Grid.RowDefinitions>
 
             <!-- Header -->
-            <Border x:Name="HeaderBorder" Grid.Row="0" Background="#1E88E5" Padding="6,4">
+            <Border x:Name="HeaderBorder" Grid.Row="0" Background="#0078D4" CornerRadius="7,7,0,0" Padding="10,6">
                 <DockPanel>
-                    <TextBlock x:Name="HeaderTitle" Text="Lumi SQL Snippets" FontWeight="SemiBold" Foreground="White" FontSize="11"/>
-                    <TextBlock x:Name="HeaderHint" Text="Tab / Enter để chọn  •  Esc để đóng" HorizontalAlignment="Right" Foreground="#E3F2FD" FontSize="10"/>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Path Data="M 13,2 L 4,14 H 12 L 11,22 L 20,10 H 12 Z"
+                              Stroke="White" StrokeThickness="1.7" StrokeLineJoin="Round"
+                              Width="12" Height="12" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="HeaderTitle" Text="Lumi SQL Snippets" FontWeight="SemiBold" Foreground="White" FontSize="11.5"/>
+                    </StackPanel>
+                    <TextBlock x:Name="HeaderHint" Text="Tab / Enter chọn  •  Esc đóng" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#DBEAFE" FontSize="10"/>
                 </DockPanel>
             </Border>
 
             <!-- Body: List on Left, Preview on Right -->
             <Grid Grid.Row="1">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="220"/>
+                    <ColumnDefinition Width="230"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
 
                 <!-- Left: Suggestions List -->
                 <ListBox x:Name="SuggestionsList" Grid.Column="0" 
-                         Background="#2D2D30" Foreground="#F1F1F1"
-                         BorderThickness="0,0,1,0" BorderBrush="#3F3F46"
+                         Background="#252526" Foreground="#F1F5F9"
+                         BorderThickness="0,0,1,0" BorderBrush="#334155"
+                         Padding="4"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          SelectionChanged="SuggestionsList_SelectionChanged">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Padding" Value="6,5"/>
+                            <Setter Property="Margin" Value="0,1"/>
+                            <Setter Property="Cursor" Value="Hand"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="ItemBd" Background="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                            <ContentPresenter/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="ItemBd" Property="Background" Value="#2D3748"/>
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="ItemBd" Property="Background" Value="#0078D4"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <Grid Margin="2,3">
+                            <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
 
                                 <!-- Shortcut Badge -->
-                                <Border Grid.Column="0" Background="#0E639C" CornerRadius="3" Padding="4,1" Margin="0,0,6,0">
-                                    <TextBlock Text="{Binding Shortcut}" FontWeight="Bold" Foreground="White" FontSize="11"/>
+                                <Border Grid.Column="0" Background="#0E639C" CornerRadius="3" Padding="5,1" Margin="0,0,7,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Shortcut}" FontFamily="Consolas, Segoe UI" FontWeight="Bold" Foreground="White" FontSize="11"/>
                                 </Border>
 
                                 <!-- Description -->
@@ -69,13 +99,13 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <TextBlock x:Name="PreviewLabel" Grid.Row="0" Text="Preview Template:" Foreground="#858585" FontSize="10" Margin="6,4,0,2"/>
+                    <TextBlock x:Name="PreviewLabel" Grid.Row="0" Text="TEMPLATE PREVIEW" Foreground="#94A3B8" FontWeight="SemiBold" FontSize="9.5" Margin="10,7,8,3"/>
 
                     <TextBox x:Name="PreviewBox" Grid.Row="1" 
                              IsReadOnly="True" 
-                             FontFamily="Consolas, Courier New" FontSize="11"
-                             Background="#1E1E1E" Foreground="#DCDCDC"
-                             BorderThickness="0" Padding="6,2"
+                             FontFamily="Consolas, 'Cascadia Code', Courier New" FontSize="11.5"
+                             Background="Transparent" Foreground="#E2E8F0"
+                             BorderThickness="0" Padding="10,2,10,8"
                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
                 </Grid>
             </Grid>

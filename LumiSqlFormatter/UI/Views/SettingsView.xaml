@@ -5,311 +5,446 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:viewmodels="clr-namespace:LumiSqlFormatter.UI.ViewModels"
              mc:Ignorable="d" 
-             d:DesignHeight="650" d:DesignWidth="840"
-             Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"
-             Foreground="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}"
+             d:DesignHeight="720" d:DesignWidth="920"
+             Background="{StaticResource AppBackgroundBrush}"
+             Foreground="{StaticResource TextPrimaryBrush}"
              FontFamily="Segoe UI" FontSize="12"
              PreviewMouseDown="OnUserControlPreviewMouseDown">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/LumiSqlFormatter;component/UI/Styles/ThemeStyles.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
 
     <UserControl.DataContext>
         <viewmodels:SettingsViewModel />
     </UserControl.DataContext>
 
-    <Grid Margin="12">
+    <Grid Margin="14,12,14,12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Header -->
-        <Border Grid.Row="0" Margin="0,0,0,12" Padding="12,10" Background="{DynamicResource {x:Static SystemColors.ControlLightBrushKey}}" BorderBrush="#007ACC" BorderThickness="3,0,0,0" CornerRadius="0,4,4,0">
+        <!-- ==================== HEADER ==================== -->
+        <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Padding="14,10" Margin="0,0,0,10">
             <Grid>
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="Lumi SQL Formatter &amp; Snippets" FontWeight="SemiBold" FontSize="15" Foreground="{DynamicResource {x:Static SystemColors.ControlTextBrushKey}}" TextTrimming="CharacterEllipsis"/>
-                    <Border Background="#007ACC" CornerRadius="3" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="PHONGNT" FontWeight="Bold" FontSize="10" Foreground="White"/>
+
+                <!-- App Icon Badge -->
+                <Border Grid.Column="0" Width="34" Height="34" CornerRadius="8" Background="{StaticResource PrimarySoftBrush}" BorderBrush="{StaticResource PrimarySoftBorderBrush}" BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center">
+                    <Path Data="M 8,7 L 4,12 L 8,17 M 16,7 L 20,12 L 16,17 M 13,5 L 11,19"
+                          Stroke="{StaticResource PrimaryBrush}" StrokeThickness="1.8"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                          Stretch="Uniform" Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+
+                <!-- Title & Subtitle -->
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="Lumi SQL Formatter &amp; Snippets" FontWeight="SemiBold" FontSize="15" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="T-SQL Auto-Capitalization, Metadata Cache &amp; Smart Snippets" FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+                </StackPanel>
+
+                <!-- Version & Author Pills -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <Border Background="{StaticResource SubtleSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="4" Padding="7,3" Margin="0,0,6,0">
+                        <TextBlock Text="v1.1.6" FontWeight="SemiBold" FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}"/>
                     </Border>
-                    <Border Background="#2D7D9A" CornerRadius="3" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="v1.1.5" FontWeight="SemiBold" FontSize="10" Foreground="White"/>
+                    <Border Background="{StaticResource PrimaryBrush}" CornerRadius="4" Padding="8,3">
+                        <TextBlock Text="PHONGNT" FontWeight="Bold" FontSize="10.5" Foreground="White"/>
                     </Border>
                 </StackPanel>
-                <TextBlock Grid.Column="1" Text="T-SQL Formatting &amp; Snippets" FontSize="11" Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"/>
             </Grid>
         </Border>
 
-        <!-- Tabs -->
-        <TabControl Grid.Row="1">
-            <!-- TAB 1: CASING & FORMATTING -->
-            <TabItem Header="Formatting &amp; Casing">
-                <Grid Margin="12">
+        <!-- ==================== MAIN TABS ==================== -->
+        <TabControl Grid.Row="1" Style="{StaticResource ModernTabControlStyle}">
+
+            <!-- TAB 1: FORMATTING & CASING -->
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <Path Data="M 4,6 H 20 M 4,12 H 14 M 4,18 H 18"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}"
+                              StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="Formatting &amp; Casing" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </TabItem.Header>
+
+                <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="330" MinWidth="290"/>
-                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="375" MinWidth="310" MaxWidth="480"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="*" MinWidth="280"/>
                     </Grid.ColumnDefinitions>
 
-                    <!-- Left: Options Panel -->
-                    <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,12,0">
-                    <StackPanel Margin="0,0,4,0">
-                        <GroupBox Padding="10" Margin="0,0,0,10">
-                            <GroupBox.Header>
-                                <TextBlock Text="Tùy chọn tự động viết hoa (Auto-Capitalization)" FontWeight="SemiBold" Foreground="#007ACC"/>
-                            </GroupBox.Header>
-                            <StackPanel>
-                                <CheckBox Content="Bật Auto-Capitalization khi gõ phím" 
-                                          IsChecked="{Binding EnableAutoCapitalize, Mode=TwoWay}"
-                                          FontWeight="SemiBold" Margin="0,0,0,10"/>
+                    <!-- LEFT COLUMN: Settings Cards -->
+                    <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
+                        <StackPanel>
 
-                                <StackPanel Orientation="Horizontal" Margin="0,4,0,2">
-                                    <TextBlock Text="Reserved Keywords:" FontWeight="Medium" VerticalAlignment="Center"/>
-                                    <Border Background="#E8F2FA" BorderBrush="#007ACC" BorderThickness="1" CornerRadius="3" Padding="4,0" Margin="6,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock Text="KEYWORD" FontSize="9" FontWeight="Bold" Foreground="#007ACC"/>
+                            <!-- Card 1: Auto-Capitalization -->
+                            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                        <Path Data="M 4,17 L 9,5 L 14,17 M 5.8,13 H 12.2 M 17,11 V 17 M 17,8 V 8.5"
+                                              Stroke="{StaticResource PrimaryBrush}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                              Width="14" Height="14" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Tự động viết hoa (Auto-Capitalization)" FontWeight="SemiBold" FontSize="12.5" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+
+                                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}"
+                                              Content="Bật Auto-Capitalization khi gõ phím"
+                                              IsChecked="{Binding EnableAutoCapitalize, Mode=TwoWay}"
+                                              FontWeight="SemiBold" Margin="0,0,0,12"/>
+
+                                    <!-- Reserved Keywords -->
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="140"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <TextBlock Text="Keywords" FontWeight="Medium" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                            <Border Background="{StaticResource PrimarySoftBrush}" BorderBrush="{StaticResource PrimarySoftBorderBrush}" BorderThickness="1" CornerRadius="3" Padding="5,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="KEYWORD" FontSize="9" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="1" Style="{StaticResource ModernComboBoxStyle}"
+                                                  ItemsSource="{Binding CasingStyleOptions}"
+                                                  SelectedItem="{Binding KeywordCasing, Mode=TwoWay}"/>
+                                    </Grid>
+
+                                    <!-- Built-in Data Types -->
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="140"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <TextBlock Text="Data Types" FontWeight="Medium" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                            <Border Background="{StaticResource AccentTealSoftBrush}" BorderBrush="#99F6E4" BorderThickness="1" CornerRadius="3" Padding="5,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="TYPE" FontSize="9" FontWeight="Bold" Foreground="{StaticResource AccentTealBrush}"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="1" Style="{StaticResource ModernComboBoxStyle}"
+                                                  ItemsSource="{Binding CasingStyleOptions}"
+                                                  SelectedItem="{Binding DataTypeCasing, Mode=TwoWay}"/>
+                                    </Grid>
+
+                                    <!-- Built-in Functions -->
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="140"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <TextBlock Text="Functions" FontWeight="Medium" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                            <Border Background="{StaticResource AccentPurpleSoftBrush}" BorderBrush="#DDD6FE" BorderThickness="1" CornerRadius="3" Padding="5,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="FUNC" FontSize="9" FontWeight="Bold" Foreground="{StaticResource AccentPurpleBrush}"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="1" Style="{StaticResource ModernComboBoxStyle}"
+                                                  ItemsSource="{Binding CasingStyleOptions}"
+                                                  SelectedItem="{Binding FunctionCasing, Mode=TwoWay}"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Card 2: Hotkeys & Shortcuts -->
+                            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                        <Path Data="M 4,7 H 20 A 2,2 0 0 1 22,9 V 16 A 2,2 0 0 1 20,18 H 4 A 2,2 0 0 1 2,16 V 9 A 2,2 0 0 1 4,7 Z M 6,11 H 8 M 11,11 H 13 M 16,11 H 18 M 7,15 H 17"
+                                              Stroke="{StaticResource PrimaryBrush}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                              Width="15" Height="15" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Phím tắt thao tác (Hotkeys)" FontWeight="SemiBold" FontSize="12.5" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="112"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <TextBlock Text="Format Uppercase" FontWeight="Medium" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                            <TextBlock Text="In hoa từ khóa (theo Auto-Cap)" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <TextBox Grid.Column="1" Style="{StaticResource ShortcutTextBoxStyle}"
+                                                 Text="{Binding FormatUppercaseShortcut, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 PreviewKeyDown="OnShortcutTextBoxPreviewKeyDown"
+                                                 ToolTip="Nhấn tổ hợp phím để gán (mặc định: Ctrl+Alt+U)"/>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="112"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <TextBlock Text="Format Lowercase" FontWeight="Medium" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                            <TextBlock Text="Chữ thường (giữ @biến, #bảng)" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <TextBox Grid.Column="1" Style="{StaticResource ShortcutTextBoxStyle}"
+                                                 Text="{Binding FormatLowercaseShortcut, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 PreviewKeyDown="OnShortcutTextBoxPreviewKeyDown"
+                                                 ToolTip="Nhấn tổ hợp phím để gán (mặc định: Ctrl+Alt+L)"/>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="112"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <TextBlock Text="Refresh DB Cache" FontWeight="Medium" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                            <TextBlock Text="Nạp lại Stored Procedures &amp; Functions" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <TextBox Grid.Column="1" Style="{StaticResource ShortcutTextBoxStyle}"
+                                                 Text="{Binding RefreshDbCacheShortcut, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 PreviewKeyDown="OnShortcutTextBoxPreviewKeyDown"
+                                                 ToolTip="Nhấn tổ hợp phím để gán (mặc định: Ctrl+Alt+R)"/>
+                                    </Grid>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="112"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <TextBlock Text="Tạo nhanh Snippet" FontWeight="Medium" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                            <TextBlock Text="Mở popup tạo snippet từ vùng chọn" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <TextBox Grid.Column="1" Style="{StaticResource ShortcutTextBoxStyle}"
+                                                 Text="{Binding QuickSnippetShortcut, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 PreviewKeyDown="OnShortcutTextBoxPreviewKeyDown"
+                                                 ToolTip="Nhấn tổ hợp phím để gán (mặc định: Ctrl+Alt+S)"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Card 3: Snippets & Theme -->
+                            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                        <Path Data="M 13,2 L 4,14 H 12 L 11,22 L 20,10 H 12 Z"
+                                              Stroke="{StaticResource AccentPurpleBrush}" StrokeThickness="1.6" StrokeLineJoin="Round"
+                                              Width="14" Height="14" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Snippets &amp; Giao diện" FontWeight="SemiBold" FontSize="12.5" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+
+                                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}"
+                                              Content="Bật Smart Snippets (Mở rộng khi nhấn Tab)"
+                                              IsChecked="{Binding EnableSnippets, Mode=TwoWay}"
+                                              FontWeight="Medium" Margin="0,0,0,8"/>
+
+                                    <CheckBox Style="{StaticResource ModernCheckBoxStyle}"
+                                              Content="Hiển thị popup gợi ý Snippet khi gõ phím"
+                                              IsChecked="{Binding EnableSnippetSuggestions, Mode=TwoWay}"
+                                              Margin="0,0,0,10"/>
+
+                                    <Grid Margin="0,0,0,10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="140"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Theme Preview &amp; Popup:" VerticalAlignment="Center" FontWeight="Medium" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                        <ComboBox Grid.Column="1" Style="{StaticResource ModernComboBoxStyle}"
+                                                  ItemsSource="{Binding SnippetThemeOptions}"
+                                                  SelectedItem="{Binding SnippetTheme, Mode=TwoWay}"/>
+                                    </Grid>
+
+                                    <Border Background="{StaticResource PrimarySoftBrush}" BorderBrush="{StaticResource PrimarySoftBorderBrush}" BorderThickness="1" CornerRadius="5" Padding="9,6">
+                                        <TextBlock FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap">
+                                            <Run Text="Mẹo: Bôi đen T-SQL và nhấn "/>
+                                            <Run Text="{Binding QuickSnippetShortcut}" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
+                                            <Run Text=" để tạo nhanh snippet."/>
+                                        </TextBlock>
                                     </Border>
                                 </StackPanel>
-                                <ComboBox ItemsSource="{Binding CasingStyleOptions}" 
-                                          SelectedItem="{Binding KeywordCasing, Mode=TwoWay}"
-                                          Margin="0,0,0,8" Height="26"/>
+                            </Border>
 
-                                <StackPanel Orientation="Horizontal" Margin="0,4,0,2">
-                                    <TextBlock Text="Built-in Data Types:" FontWeight="Medium" VerticalAlignment="Center"/>
-                                    <Border Background="#E6F7F5" BorderBrush="#008272" BorderThickness="1" CornerRadius="3" Padding="4,0" Margin="6,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock Text="DATA TYPE" FontSize="9" FontWeight="Bold" Foreground="#008272"/>
+                            <!-- Card 4: Database Metadata Cache -->
+                            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,4">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <Path Data="M 12,3 C 7,3 4,4.8 4,7 V 17 C 4,19.2 7,21 12,21 C 17,21 20,19.2 20,17 V 7 C 20,4.8 17,3 12,3 Z M 4,7 C 4,9.2 7,11 12,11 C 17,11 20,9.2 20,7 M 4,12 C 4,14.2 7,16 12,16 C 17,16 20,14.2 20,12"
+                                              Stroke="{StaticResource AccentPurpleBrush}" StrokeThickness="1.5"
+                                              Width="14" Height="14" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Database Metadata Cache" FontWeight="SemiBold" FontSize="12.5" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+
+                                    <TextBlock Text="Bảo toàn tên Stored Procedures &amp; Functions theo đúng định dạng gốc từ database đang active."
+                                               FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+
+                                    <Border Background="{StaticResource SubtleSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="5" Padding="9,7" Margin="0,0,0,10">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="4"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Database:" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,8,0"/>
+                                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding CurrentDatabaseInfo}" FontWeight="SemiBold" FontSize="11" Foreground="{StaticResource PrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+
+                                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Trạng thái:" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,8,0"/>
+                                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding CacheStatusText}" FontWeight="Medium" FontSize="11" Foreground="{StaticResource SuccessBrush}" TextTrimming="CharacterEllipsis"/>
+                                        </Grid>
                                     </Border>
+
+                                    <Button Style="{StaticResource AccentPurpleOutlineButtonStyle}"
+                                            Content="Làm Mới Cache Database"
+                                            Command="{Binding RefreshDbCacheCommand}"
+                                            Height="30"
+                                            ToolTip="Kết nối lại và quét ngầm toàn bộ metadata mới nhất của database hiện tại (Mặc định: Ctrl+Alt+R)"/>
                                 </StackPanel>
-                                <ComboBox ItemsSource="{Binding CasingStyleOptions}" 
-                                          SelectedItem="{Binding DataTypeCasing, Mode=TwoWay}"
-                                          Margin="0,0,0,8" Height="26"/>
+                            </Border>
 
-                                <StackPanel Orientation="Horizontal" Margin="0,4,0,2">
-                                    <TextBlock Text="Built-in Functions:" FontWeight="Medium" VerticalAlignment="Center"/>
-                                    <Border Background="#F3EFFC" BorderBrush="#6C5CE7" BorderThickness="1" CornerRadius="3" Padding="4,0" Margin="6,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock Text="FUNCTION" FontSize="9" FontWeight="Bold" Foreground="#6C5CE7"/>
-                                    </Border>
-                                </StackPanel>
-                                <ComboBox ItemsSource="{Binding CasingStyleOptions}" 
-                                          SelectedItem="{Binding FunctionCasing, Mode=TwoWay}"
-                                          Margin="0,0,0,4" Height="26"/>
-                            </StackPanel>
-                        </GroupBox>
-
-                        <GroupBox Padding="10" Margin="0,0,0,10">
-                            <GroupBox.Header>
-                                <TextBlock Text="Phím tắt thao tác (Hotkeys &amp; Shortcuts)" FontWeight="SemiBold" Foreground="#007ACC"/>
-                            </GroupBox.Header>
-                            <StackPanel>
-                                <Grid Margin="0,2,0,6">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="100"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,6,0">
-                                        <TextBlock Text="Format Uppercase:" FontWeight="Medium"/>
-                                        <TextBlock Text="In hoa từ khóa (như Auto-Cap)" FontSize="10" Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                    <TextBox Grid.Column="1" Text="{Binding FormatUppercaseShortcut, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
-                                             PreviewKeyDown="OnShortcutTextBoxPreviewKeyDown"
-                                             Height="24" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" 
-                                             FontWeight="SemiBold" ToolTip="Nhấn tổ hợp phím để gán (mặc định: Ctrl+Alt+U)"/>
-                                </Grid>
-
-                                <Grid Margin="0,2,0,6">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="100"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,6,0">
-                                        <TextBlock Text="Format Lowercase:" FontWeight="Medium"/>
-                                        <TextBlock Text="Chữ thường (giữ nguyên @biến, #bảng)" FontSize="10" Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                    <TextBox Grid.Column="1" Text="{Binding FormatLowercaseShortcut, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
-                                             PreviewKeyDown="OnShortcutTextBoxPreviewKeyDown"
-                                             Height="24" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" 
-                                             FontWeight="SemiBold" ToolTip="Nhấn tổ hợp phím để gán (mặc định: Ctrl+Alt+L)"/>
-                                </Grid>
-
-                                <Grid Margin="0,2,0,6">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="100"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,6,0">
-                                        <TextBlock Text="Refresh DB Cache:" FontWeight="Medium"/>
-                                        <TextBlock Text="Nạp lại danh sách Stored Procedures &amp; Functions" FontSize="10" Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                    <TextBox Grid.Column="1" Text="{Binding RefreshDbCacheShortcut, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
-                                             PreviewKeyDown="OnShortcutTextBoxPreviewKeyDown"
-                                             Height="24" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" 
-                                             FontWeight="SemiBold" ToolTip="Nhấn tổ hợp phím để gán (mặc định: Ctrl+Alt+R)"/>
-                                </Grid>
-
-                                <Grid Margin="0,2,0,2">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="100"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,6,0">
-                                        <TextBlock Text="Tạo nhanh Snippet:" FontWeight="Medium"/>
-                                        <TextBlock Text="Mở cửa sổ tạo snippet từ vùng chọn" FontSize="10" Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                    <TextBox Grid.Column="1" Text="{Binding QuickSnippetShortcut, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
-                                             PreviewKeyDown="OnShortcutTextBoxPreviewKeyDown"
-                                             Height="24" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" 
-                                             FontWeight="SemiBold" ToolTip="Nhấn tổ hợp phím để gán (mặc định: Ctrl+Alt+S)"/>
-                                </Grid>
-                            </StackPanel>
-                        </GroupBox>
-
-                        <GroupBox Padding="10" Margin="0,0,0,10">
-                            <GroupBox.Header>
-                                <TextBlock Text="Database Metadata Cache (Thủ tục &amp; Hàm)" FontWeight="SemiBold" Foreground="#8E44AD"/>
-                            </GroupBox.Header>
-                            <StackPanel>
-                                <TextBlock Text="Tự động nạp danh sách Stored Procedures &amp; Functions từ database active để bảo toàn định dạng gốc:" FontSize="10.5" Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" TextWrapping="Wrap" Margin="0,0,0,6"/>
-                                
-                                <Grid Margin="0,2,0,4">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Database hiện tại:" FontWeight="Medium" FontSize="11" Margin="0,0,8,0"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding CurrentDatabaseInfo}" FontWeight="SemiBold" FontSize="11" Foreground="#007ACC" TextTrimming="CharacterEllipsis"/>
-                                </Grid>
-
-                                <Grid Margin="0,2,0,8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Trạng thái Cache:" FontWeight="Medium" FontSize="11" Margin="0,0,8,0"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding CacheStatusText}" FontSize="11" Foreground="#107C41" TextTrimming="CharacterEllipsis"/>
-                                </Grid>
-
-                                <Button Content="Làm Mới Cache Database" Command="{Binding RefreshDbCacheCommand}"
-                                        Height="24" FontWeight="SemiBold" Background="{DynamicResource {x:Static SystemColors.ControlLightBrushKey}}"
-                                        BorderBrush="#8E44AD" BorderThickness="1" Cursor="Hand"
-                                        ToolTip="Kết nối lại và quét ngầm toàn bộ metadata mới nhất của database hiện tại (Mặc định: Ctrl+Alt+R)"/>
-                            </StackPanel>
-                        </GroupBox>
-
-                        <GroupBox Padding="10" Margin="0,0,0,10">
-                            <GroupBox.Header>
-                                <TextBlock Text="Tùy chọn Snippets &amp; Theme" FontWeight="SemiBold" Foreground="#6C5CE7"/>
-                            </GroupBox.Header>
-                            <StackPanel>
-                                <CheckBox Content="Bật Smart Snippets (Mở rộng khi nhấn Tab)" 
-                                          IsChecked="{Binding EnableSnippets, Mode=TwoWay}"
-                                          FontWeight="SemiBold" Margin="0,2,0,6"/>
-
-                                <CheckBox Content="Hiển thị gợi ý Snippet khi gõ phím" 
-                                          IsChecked="{Binding EnableSnippetSuggestions, Mode=TwoWay}"
-                                          Margin="0,2,0,6"/>
-
-                                <Grid Margin="0,4,0,6">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Giao diện (Theme):" VerticalAlignment="Center" FontWeight="Medium" Margin="0,0,8,0"/>
-                                    <ComboBox Grid.Column="1" ItemsSource="{Binding SnippetThemeOptions}" SelectedItem="{Binding SnippetTheme, Mode=TwoWay}" 
-                                              Height="24" VerticalContentAlignment="Center"/>
-                                </Grid>
-
-                                <Border Background="{DynamicResource {x:Static SystemColors.ControlLightBrushKey}}" BorderBrush="#B0C4DE" BorderThickness="1" CornerRadius="3" Padding="8,4" Margin="0,2,0,0">
-                                    <TextBlock FontSize="11" TextWrapping="Wrap">
-                                        <Run Text="Phím tắt: Bôi đen mã T-SQL và nhấn " Foreground="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}"/>
-                                        <Bold><Run Text="{Binding QuickSnippetShortcut}" Foreground="#007ACC"/></Bold>
-                                        <Run Text=" để tạo nhanh snippet" Foreground="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}"/>
-                                    </TextBlock>
-                                </Border>
-                            </StackPanel>
-                        </GroupBox>
-
-                        <GroupBox Padding="10" Margin="0,0,0,10">
-                            <GroupBox.Header>
-                                <TextBlock Text="Quy tắc và phạm vi loại trừ" FontWeight="SemiBold" Foreground="#107C41"/>
-                            </GroupBox.Header>
-                            <StackPanel TextBlock.FontSize="11">
-                                <WrapPanel Orientation="Horizontal" Margin="0,2">
-                                    <TextBlock Text="Kích hoạt:" FontWeight="Medium" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                    <Border Background="#EAEAEA" CornerRadius="2" Padding="4,1" Margin="2,1"><TextBlock Text="Space" FontSize="10"/></Border>
-                                    <Border Background="#EAEAEA" CornerRadius="2" Padding="4,1" Margin="2,1"><TextBlock Text="Enter" FontSize="10"/></Border>
-                                    <Border Background="#EAEAEA" CornerRadius="2" Padding="4,1" Margin="2,1"><TextBlock Text="Tab" FontSize="10"/></Border>
-                                    <Border Background="#EAEAEA" CornerRadius="2" Padding="4,1" Margin="2,1"><TextBlock Text="," FontSize="10"/></Border>
-                                    <Border Background="#EAEAEA" CornerRadius="2" Padding="4,1" Margin="2,1"><TextBlock Text=";" FontSize="10"/></Border>
-                                    <Border Background="#EAEAEA" CornerRadius="2" Padding="4,1" Margin="2,1"><TextBlock Text=")" FontSize="10"/></Border>
-                                </WrapPanel>
-                                <TextBlock Text="Phạm vi loại trừ an toàn (giữ nguyên gốc):" FontWeight="SemiBold" Margin="0,4,0,2"/>
-                                <TextBlock Text="• Chuỗi ký tự &amp; Dynamic SQL ('...', N'...')" Foreground="#CE9178" Margin="0,1" TextWrapping="Wrap"/>
-                                <TextBlock Text="• Chú thích (-- và /* ... */)" Foreground="#2E7D32" Margin="0,1" TextWrapping="Wrap"/>
-                                <TextBlock Text="• Tên trong ngoặc ([...], &quot;...&quot;)" Foreground="#007ACC" Margin="0,1" TextWrapping="Wrap"/>
-                                <TextBlock Text="• Biến &amp; Bảng tạm (@Year, #Temp...)" Foreground="#008272" Margin="0,1" TextWrapping="Wrap"/>
-                                <TextBlock Text="• Stored Procedures &amp; Functions (sp_..., xp_..., fn_... và hàm khai báo)" Foreground="#7B1FA2" Margin="0,1" TextWrapping="Wrap"/>
-                                <Border BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}" BorderThickness="0,1,0,0" Margin="0,6,0,0" Padding="0,4,0,0">
-                                    <TextBlock Text="Bộ phân tích cú pháp: Microsoft ScriptDom T-SQL Lexer" Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" FontSize="10.5" TextWrapping="Wrap"/>
-                                </Border>
-                            </StackPanel>
-                        </GroupBox>
-
-                        <Grid Margin="0,2,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="8"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <Button Grid.Column="0" Content="Lưu Cài Đặt" Command="{Binding SaveSettingsCommand}" 
-                                    Height="30" FontWeight="SemiBold" Background="#007ACC" Foreground="White" BorderThickness="0"/>
-                            <Button Grid.Column="2" Content="Gỡ Cài Đặt" Command="{Binding UninstallExtensionCommand}" 
-                                    Height="30" Padding="10,0" Foreground="#C62828" BorderBrush="#EF9A9A"
-                                    ToolTip="Gỡ bỏ hoàn toàn Lumi SQL Formatter và các extension cũ khỏi SSMS"/>
-                        </Grid>
-                    </StackPanel>
+                        </StackPanel>
                     </ScrollViewer>
 
-                    <!-- Right: Live Preview Panel (Syntax Highlighted & Theme-Reactive) -->
-                    <GroupBox Grid.Column="1" Padding="8">
-                        <GroupBox.Header>
-                            <DockPanel LastChildFill="False">
-                                <TextBlock Text="Live Real-time Preview" FontWeight="SemiBold" Foreground="#007ACC"/>
-                                <Border DockPanel.Dock="Right" Background="#E8F2FA" BorderBrush="#007ACC" BorderThickness="1" CornerRadius="3" Padding="6,1">
-                                    <TextBlock Text="T-SQL SYNTAX" FontSize="9" FontWeight="Bold" Foreground="#007ACC"/>
+                    <!-- Resizable Splitter -->
+                    <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                                  Background="Transparent" Cursor="SizeWE"/>
+
+                    <!-- RIGHT COLUMN: Live Preview + Compact Rules Reference -->
+                    <Grid Grid.Column="2">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- Live Real-time Preview Card -->
+                        <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Padding="14,12">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+
+                                <Grid Grid.Row="0" Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Data="M 2,12 C 4.5,7 8,5 12,5 C 16,5 19.5,7 22,12 C 19.5,17 16,19 12,19 C 8,19 4.5,17 2,12 Z M 12,9 A 3,3 0 1 0 12,15 A 3,3 0 1 0 12,9 Z"
+                                              Stroke="{StaticResource PrimaryBrush}" StrokeThickness="1.5"
+                                              Width="15" Height="15" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Live Real-time Preview" FontWeight="SemiBold" FontSize="12.5" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Background="{StaticResource PrimarySoftBrush}" BorderBrush="{StaticResource PrimarySoftBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="7,2">
+                                        <TextBlock Text="T-SQL SYNTAX" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
+                                    </Border>
+                                </Grid>
+
+                                <Border Grid.Row="1"
+                                        Background="{Binding PreviewBackground}"
+                                        BorderBrush="{Binding PreviewBorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        Padding="2">
+                                    <RichTextBox x:Name="PreviewRichTextBox"
+                                                 IsReadOnly="True"
+                                                 IsDocumentEnabled="True"
+                                                 FontFamily="Consolas, 'Cascadia Code', Courier New"
+                                                 FontSize="12.5"
+                                                 Background="Transparent"
+                                                 Foreground="{Binding PreviewForeground}"
+                                                 BorderThickness="0"
+                                                 Padding="10,8"
+                                                 VerticalScrollBarVisibility="Auto"
+                                                 HorizontalScrollBarVisibility="Auto"/>
                                 </Border>
-                            </DockPanel>
-                        </GroupBox.Header>
-                        <Grid>
-                            <RichTextBox x:Name="PreviewRichTextBox" 
-                                         IsReadOnly="True" 
-                                         IsDocumentEnabled="True"
-                                         FontFamily="Consolas, 'Cascadia Code', Courier New" 
-                                         FontSize="12.5" 
-                                         Background="{Binding PreviewBackground}" 
-                                         Foreground="{Binding PreviewForeground}"
-                                         BorderBrush="{Binding PreviewBorderBrush}"
-                                         BorderThickness="1"
-                                         Padding="8"
-                                         VerticalScrollBarVisibility="Auto" 
-                                         HorizontalScrollBarVisibility="Auto"/>
-                        </Grid>
-                    </GroupBox>
+                            </Grid>
+                        </Border>
+
+                        <!-- Compact Exclusion & Trigger Rules Card -->
+                        <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="14,10" Margin="0,10,0,0">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Data="M 12,2 L 4,6 V 12 C 4,17 7.5,20.5 12,22 C 16.5,20.5 20,17 20,12 V 6 Z M 9,12 L 11,14 L 15,10"
+                                              Stroke="{StaticResource SuccessBrush}" StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                              Width="14" Height="14" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Phạm vi bảo toàn &amp; Phím kích hoạt" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Text="ScriptDom T-SQL Lexer" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <TextBlock Text="Kích hoạt:" FontSize="11" FontWeight="Medium" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,4"/>
+                                    <Border Style="{StaticResource KeyCapBadgeStyle}"><TextBlock Text="Space" FontSize="10" FontFamily="Consolas, Segoe UI" Foreground="{StaticResource TextPrimaryBrush}"/></Border>
+                                    <Border Style="{StaticResource KeyCapBadgeStyle}"><TextBlock Text="Enter" FontSize="10" FontFamily="Consolas, Segoe UI" Foreground="{StaticResource TextPrimaryBrush}"/></Border>
+                                    <Border Style="{StaticResource KeyCapBadgeStyle}"><TextBlock Text="Tab" FontSize="10" FontFamily="Consolas, Segoe UI" Foreground="{StaticResource TextPrimaryBrush}"/></Border>
+                                    <Border Style="{StaticResource KeyCapBadgeStyle}"><TextBlock Text="," FontSize="10" FontFamily="Consolas, Segoe UI" Foreground="{StaticResource TextPrimaryBrush}"/></Border>
+                                    <Border Style="{StaticResource KeyCapBadgeStyle}"><TextBlock Text=";" FontSize="10" FontFamily="Consolas, Segoe UI" Foreground="{StaticResource TextPrimaryBrush}"/></Border>
+                                    <Border Style="{StaticResource KeyCapBadgeStyle}"><TextBlock Text=")" FontSize="10" FontFamily="Consolas, Segoe UI" Foreground="{StaticResource TextPrimaryBrush}"/></Border>
+                                </WrapPanel>
+
+                                <WrapPanel Orientation="Horizontal">
+                                    <Border Background="{StaticResource SubtleSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,5,4">
+                                        <TextBlock Text="Chuỗi '...', N'...'" FontSize="10.5" Foreground="#B45309"/>
+                                    </Border>
+                                    <Border Background="{StaticResource SubtleSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,5,4">
+                                        <TextBlock Text="Comment -- / /* */" FontSize="10.5" Foreground="{StaticResource SuccessBrush}"/>
+                                    </Border>
+                                    <Border Background="{StaticResource SubtleSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,5,4">
+                                        <TextBlock Text="Ngoặc [...], &quot;...&quot;" FontSize="10.5" Foreground="{StaticResource PrimaryBrush}"/>
+                                    </Border>
+                                    <Border Background="{StaticResource SubtleSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,5,4">
+                                        <TextBlock Text="Biến @Var, #Temp" FontSize="10.5" Foreground="{StaticResource AccentTealBrush}"/>
+                                    </Border>
+                                    <Border Background="{StaticResource SubtleSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,5,4">
+                                        <TextBlock Text="Proc &amp; Func (sp_, fn_)" FontSize="10.5" Foreground="{StaticResource AccentPurpleBrush}"/>
+                                    </Border>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
                 </Grid>
             </TabItem>
 
             <!-- TAB 2: SNIPPET MANAGER -->
-            <TabItem Header="Snippet Manager">
-                <Grid Margin="12">
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <Path Data="M 8,6 L 3,12 L 8,18 M 16,6 L 21,12 L 16,18"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}"
+                              StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                              Width="14" Height="14" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="Snippet Manager" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </TabItem.Header>
+
+                <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="190" MinHeight="108"/>
-                        <RowDefinition Height="6"/>
-                        <RowDefinition Height="*" MinHeight="180"/>
+                        <RowDefinition Height="200" MinHeight="120"/>
+                        <RowDefinition Height="8"/>
+                        <RowDefinition Height="*" MinHeight="185"/>
                     </Grid.RowDefinitions>
 
-                    <!-- Row 0: Custom Snippets Directory Section -->
-                    <Border Grid.Row="0" Margin="0,0,0,10" Padding="8,6" BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}" BorderThickness="1" CornerRadius="3">
+                    <!-- Row 0: Custom Snippets Directory Card -->
+                    <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Padding="12,9" Margin="0,0,0,10">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -319,12 +454,13 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
 
-                            <TextBlock Grid.Column="0" Text="Thư mục Snippets:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBox Grid.Column="1" Text="{Binding SnippetsDirectoryPath, Mode=OneWay}" IsReadOnly="True" 
-                                     Height="26" VerticalContentAlignment="Center" Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}" Padding="6,2"/>
-                            <Button Grid.Column="2" Content="Browse..." Command="{Binding BrowseSnippetsFolderCommand}" Padding="8,4" Margin="6,0,0,0"/>
-                            <Button Grid.Column="3" Content="Mở thư mục" Command="{Binding OpenSnippetsFolderCommand}" Padding="8,4" Margin="4,0,0,0"/>
-                            <Button Grid.Column="4" Content="Làm mới" Command="{Binding ReloadSnippetsCommand}" Padding="8,4" Margin="4,0,0,0" ToolTip="Tải lại toàn bộ snippet từ thư mục đã trỏ"/>
+                            <TextBlock Grid.Column="0" Text="Thư mục Snippets:" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBox Grid.Column="1" Style="{StaticResource ModernTextBoxStyle}"
+                                     Text="{Binding SnippetsDirectoryPath, Mode=OneWay}" IsReadOnly="True"
+                                     Height="28" FontSize="11.5"/>
+                            <Button Grid.Column="2" Style="{StaticResource SecondaryButtonStyle}" Content="Browse..." Command="{Binding BrowseSnippetsFolderCommand}" Height="28" Padding="10,4" Margin="8,0,0,0"/>
+                            <Button Grid.Column="3" Style="{StaticResource SecondaryButtonStyle}" Content="Mở thư mục" Command="{Binding OpenSnippetsFolderCommand}" Height="28" Padding="10,4" Margin="6,0,0,0"/>
+                            <Button Grid.Column="4" Style="{StaticResource SecondaryButtonStyle}" Content="Làm mới" Command="{Binding ReloadSnippetsCommand}" Height="28" Padding="10,4" Margin="6,0,0,0" ToolTip="Tải lại toàn bộ snippet từ thư mục đã trỏ"/>
                         </Grid>
                     </Border>
 
@@ -335,109 +471,147 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" Orientation="Horizontal">
-                            <Button Content="Thêm mới" Command="{Binding AddNewSnippetCommand}" Background="#007ACC" Foreground="White" FontWeight="SemiBold" Padding="10,4" Margin="0,0,6,0" BorderThickness="0"/>
-                            <Button Content="Xóa" Command="{Binding DeleteSnippetCommand}" Foreground="#C62828" BorderBrush="#EF9A9A" Padding="10,4" Margin="0,0,12,0"/>
-                            <Button Content="Import JSON" Command="{Binding ImportSnippetsCommand}" Padding="8,4" Margin="0,0,6,0"/>
-                            <Button Content="Export JSON" Command="{Binding ExportSnippetsCommand}" Padding="8,4"/>
+                            <Button Style="{StaticResource PrimaryButtonStyle}" Content="+ Thêm mới" Command="{Binding AddNewSnippetCommand}" Height="30" Padding="12,4" Margin="0,0,6,0"/>
+                            <Button Style="{StaticResource DangerOutlineButtonStyle}" Content="Xóa" Command="{Binding DeleteSnippetCommand}" Height="30" Padding="12,4" Margin="0,0,12,0"/>
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Content="Import JSON" Command="{Binding ImportSnippetsCommand}" Height="30" Padding="10,4" Margin="0,0,6,0"/>
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Content="Export JSON" Command="{Binding ExportSnippetsCommand}" Height="30" Padding="10,4"/>
                         </StackPanel>
-                        <TextBlock Grid.Column="1" Text="Mẹo: Nhấn Ctrl+Alt+S để tạo nhanh từ vùng chọn" 
-                                   HorizontalAlignment="Right" VerticalAlignment="Center" Margin="10,0,0,0"
-                                   TextTrimming="CharacterEllipsis"
-                                   Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" FontSize="11"
-                                   ToolTip="Nhấn Ctrl+Alt+S trong Query Editor để tạo nhanh snippet từ vùng chọn"/>
+                        <Border Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                Background="{StaticResource PrimarySoftBrush}" BorderBrush="{StaticResource PrimarySoftBorderBrush}" BorderThickness="1"
+                                CornerRadius="4" Padding="8,4" Margin="10,0,0,0"
+                                ToolTip="Nhấn Ctrl+Alt+S trong Query Editor để tạo nhanh snippet từ vùng chọn">
+                            <TextBlock FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis">
+                                <Run Text="Mẹo: Nhấn "/>
+                                <Run Text="{Binding QuickSnippetShortcut}" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
+                                <Run Text=" để tạo nhanh từ vùng chọn"/>
+                            </TextBlock>
+                        </Border>
                     </Grid>
 
-                    <!-- Row 2: Snippets DataGrid (Height optimized for displaying multiple snippets) -->
-                    <DataGrid x:Name="SnippetsGrid"
-                              Grid.Row="2" 
-                              ItemsSource="{Binding Snippets}" 
-                              SelectedItem="{Binding SelectedSnippet, Mode=TwoWay}"
-                              AutoGenerateColumns="False" 
-                              CanUserAddRows="False"
-                              CanUserSortColumns="False"
-                              IsReadOnly="True"
-                              SelectionMode="Single"
-                              GridLinesVisibility="Horizontal"
-                              RowHeight="26"
-                              ColumnHeaderHeight="28"
-                              VerticalScrollBarVisibility="Auto" 
-                              HorizontalScrollBarVisibility="Auto">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Prefix (Phím tắt)" Binding="{Binding Prefix}" Width="150" FontWeight="Bold"/>
-                            <DataGridTextColumn Header="Mô tả chức năng" Binding="{Binding Description}" Width="260"/>
-                            <DataGridTextColumn Header="Nội dung Body (Template)" Binding="{Binding Body}" Width="*"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
+                    <!-- Row 2: Snippets DataGrid inside rounded container -->
+                    <Border Grid.Row="2" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8" Padding="1">
+                        <DataGrid x:Name="SnippetsGrid"
+                                  Style="{StaticResource ModernDataGridStyle}"
+                                  BorderThickness="0"
+                                  ItemsSource="{Binding Snippets}"
+                                  SelectedItem="{Binding SelectedSnippet, Mode=TwoWay}"
+                                  AutoGenerateColumns="False"
+                                  CanUserAddRows="False"
+                                  CanUserSortColumns="False"
+                                  IsReadOnly="True"
+                                  SelectionMode="Single"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Auto">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="Prefix (Phím tắt)" Width="150">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{StaticResource PrimarySoftBrush}" BorderBrush="{StaticResource PrimarySoftBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="6,1" HorizontalAlignment="Left">
+                                                <TextBlock Text="{Binding Prefix}" FontFamily="Consolas, Segoe UI" FontWeight="Bold" FontSize="11.5" Foreground="{StaticResource PrimaryBrush}"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Mô tả chức năng" Binding="{Binding Description}" Width="260"/>
+                                <DataGridTextColumn Header="Nội dung Body (Template)" Binding="{Binding Body}" Width="*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
 
                     <!-- Row 3: Resizable GridSplitter -->
-                    <GridSplitter Grid.Row="3" Height="4" HorizontalAlignment="Stretch" VerticalAlignment="Center" 
-                                  Background="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}" 
-                                  Cursor="SizeNS"/>
+                    <GridSplitter Grid.Row="3" Height="6" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                  Background="Transparent" Cursor="SizeNS"/>
 
-                    <!-- Row 4: Snippet Detail Editor (Expands to fill vertical space) -->
-                    <GroupBox Grid.Row="4" Padding="10">
-                        <GroupBox.Header>
-                            <TextBlock Text="Trình Soạn Thảo Snippet Chi Tiết" FontWeight="SemiBold" Foreground="#007ACC"/>
-                        </GroupBox.Header>
+                    <!-- Row 4: Snippet Detail Editor Card -->
+                    <Border Grid.Row="4" Style="{StaticResource CardBorderStyle}" Padding="14,12">
                         <Grid>
                             <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
-                            <Grid Grid.Row="0" Margin="0,0,0,6">
+                            <TextBlock Grid.Row="0" Text="Trình Soạn Thảo Snippet Chi Tiết" FontWeight="SemiBold" FontSize="12.5" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,10"/>
+
+                            <Grid Grid.Row="1" Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="150"/>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="Prefix: " VerticalAlignment="Center" FontWeight="Medium" Margin="0,0,6,0"/>
-                                <TextBox x:Name="PrefixTextBox" Grid.Column="1" 
-                                         Text="{Binding EditingPrefix, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
-                                         Height="26" VerticalContentAlignment="Center" FontWeight="Bold"
+                                <TextBlock Grid.Column="0" Text="Prefix:" VerticalAlignment="Center" FontWeight="Medium" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,8,0"/>
+                                <TextBox x:Name="PrefixTextBox" Grid.Column="1" Style="{StaticResource ModernTextBoxStyle}"
+                                         Text="{Binding EditingPrefix, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         Height="28" FontFamily="Consolas, Segoe UI" FontWeight="Bold"
                                          PreviewMouseLeftButtonDown="OnTextBoxPreviewMouseLeftButtonDown"
                                          GotKeyboardFocus="OnTextBoxGotKeyboardFocus"/>
 
-                                <TextBlock Grid.Column="2" Text="Mô tả: " VerticalAlignment="Center" FontWeight="Medium" Margin="14,0,6,0"/>
-                                <TextBox x:Name="DescriptionTextBox" Grid.Column="3" 
-                                         Text="{Binding EditingDescription, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
-                                         Height="26" VerticalContentAlignment="Center"
+                                <TextBlock Grid.Column="2" Text="Mô tả:" VerticalAlignment="Center" FontWeight="Medium" Foreground="{StaticResource TextSecondaryBrush}" Margin="16,0,8,0"/>
+                                <TextBox x:Name="DescriptionTextBox" Grid.Column="3" Style="{StaticResource ModernTextBoxStyle}"
+                                         Text="{Binding EditingDescription, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         Height="28"
                                          PreviewMouseLeftButtonDown="OnTextBoxPreviewMouseLeftButtonDown"
                                          GotKeyboardFocus="OnTextBoxGotKeyboardFocus"/>
                             </Grid>
 
-                            <TextBox x:Name="TemplateTextBox" Grid.Row="1" 
-                                     Text="{Binding EditingTemplate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
-                                     FontFamily="Consolas, Courier New" FontSize="12"
-                                     AcceptsReturn="True" AcceptsTab="True"
-                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
-                                     Background="{Binding SnippetEditorBackground}" Foreground="{Binding SnippetEditorForeground}"
-                                     Padding="6" Margin="0,0,0,6"
-                                     PreviewMouseLeftButtonDown="OnTextBoxPreviewMouseLeftButtonDown"
-                                     GotKeyboardFocus="OnTextBoxGotKeyboardFocus"/>
+                            <Border Grid.Row="2"
+                                    Background="{Binding SnippetEditorBackground}"
+                                    BorderBrush="{StaticResource BorderStrongBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Margin="0,0,0,10">
+                                <TextBox x:Name="TemplateTextBox"
+                                         Text="{Binding EditingTemplate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         FontFamily="Consolas, 'Cascadia Code', Courier New" FontSize="12.5"
+                                         AcceptsReturn="True" AcceptsTab="True"
+                                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                         Background="Transparent" Foreground="{Binding SnippetEditorForeground}"
+                                         CaretBrush="{Binding SnippetEditorForeground}"
+                                         BorderThickness="0"
+                                         Padding="10,8"
+                                         PreviewMouseLeftButtonDown="OnTextBoxPreviewMouseLeftButtonDown"
+                                         GotKeyboardFocus="OnTextBoxGotKeyboardFocus"/>
+                            </Border>
 
-                            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Button Content="Chèn $CURSOR$" Click="InsertCursor_Click" Focusable="False" 
-                                        Background="#0E639C" Foreground="White" FontWeight="SemiBold" Padding="10,4" Margin="0,0,10,0" BorderThickness="0"/>
-                                <Button Content="Lưu Snippet" Command="{Binding SaveCurrentSnippetCommand}" 
-                                        Background="#107C41" Foreground="White" FontWeight="Bold" Padding="18,4" BorderThickness="0"/>
+                            <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Content="Chèn $CURSOR$" Click="InsertCursor_Click" Focusable="False" Height="30" Padding="12,4" Margin="0,0,8,0"/>
+                                <Button Style="{StaticResource SuccessButtonStyle}" Content="Lưu Snippet" Command="{Binding SaveCurrentSnippetCommand}" Height="30" Padding="18,4"/>
                             </StackPanel>
                         </Grid>
-                    </GroupBox>
+                    </Border>
                 </Grid>
             </TabItem>
         </TabControl>
 
-        <!-- Status Bar -->
-        <StatusBar Grid.Row="2" Margin="0,6,0,0">
-            <StatusBarItem>
-                <StackPanel Orientation="Horizontal">
-                    <Ellipse Width="7" Height="7" Fill="#107C41" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding StatusMessage}" Foreground="#107C41" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
+        <!-- ==================== PINNED FOOTER BAR ==================== -->
+        <Border Grid.Row="2" Style="{StaticResource CardBorderStyle}" Padding="14,9" Margin="0,10,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Status Feedback -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <Ellipse Width="8" Height="8" Fill="{StaticResource SuccessBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding StatusMessage}" Foreground="{StaticResource SuccessBrush}" FontWeight="Medium" FontSize="11.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                 </StackPanel>
-            </StatusBarItem>
-        </StatusBar>
+
+                <!-- Primary & Destructive Actions -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource DangerOutlineButtonStyle}"
+                            Content="Gỡ Cài Đặt"
+                            Command="{Binding UninstallExtensionCommand}"
+                            Height="30" Padding="12,4" Margin="0,0,8,0"
+                            ToolTip="Gỡ bỏ hoàn toàn Lumi SQL Formatter và các extension cũ khỏi SSMS"/>
+                    <Button Style="{StaticResource PrimaryButtonStyle}"
+                            Content="Lưu Cài Đặt"
+                            Command="{Binding SaveSettingsCommand}"
+                            Height="30" Padding="18,4"/>
+                </StackPanel>
+            </Grid>
+        </Border>
     </Grid>
 </UserControl>
