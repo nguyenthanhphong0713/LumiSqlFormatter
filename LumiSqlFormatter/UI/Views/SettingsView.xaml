@@ -6,8 +6,6 @@
              xmlns:viewmodels="clr-namespace:LumiSqlFormatter.UI.ViewModels"
              mc:Ignorable="d" 
              d:DesignHeight="720" d:DesignWidth="920"
-             Background="{StaticResource AppBackgroundBrush}"
-             Foreground="{StaticResource TextPrimaryBrush}"
              FontFamily="Segoe UI" FontSize="12"
              PreviewMouseDown="OnUserControlPreviewMouseDown">
 
@@ -23,6 +21,7 @@
         <viewmodels:SettingsViewModel />
     </UserControl.DataContext>
 
+    <Border Background="{StaticResource AppBackgroundBrush}" TextElement.Foreground="{StaticResource TextPrimaryBrush}">
     <Grid Margin="14,12,14,12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -56,7 +55,7 @@
                 <!-- Version & Author Pills -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                     <Border Background="{StaticResource SubtleSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="4" Padding="7,3" Margin="0,0,6,0">
-                        <TextBlock Text="v1.1.6" FontWeight="SemiBold" FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}"/>
+                        <TextBlock Text="v1.1.7" FontWeight="SemiBold" FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}"/>
                     </Border>
                     <Border Background="{StaticResource PrimaryBrush}" CornerRadius="4" Padding="8,3">
                         <TextBlock Text="PHONGNT" FontWeight="Bold" FontSize="10.5" Foreground="White"/>
@@ -614,4 +613,5 @@
             </Grid>
         </Border>
     </Grid>
+    </Border>
 </UserControl>
