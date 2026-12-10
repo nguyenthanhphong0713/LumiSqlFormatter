@@ -4,7 +4,9 @@ using System.Data;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security;
+using System.Text;
 using System.Threading.Tasks;
+using LumiSqlFormatter.Models;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
 
@@ -34,6 +36,8 @@ namespace LumiSqlFormatter.Services
         private readonly object _lock = new object();
         private Dictionary<string, string> _cachedProcsAndFuncs =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private Dictionary<string, DatabaseObjectInfo> _cachedObjects =
+            new Dictionary<string, DatabaseObjectInfo>(StringComparer.OrdinalIgnoreCase);
 
         public string CurrentServer { get; private set; } = string.Empty;
         public string CurrentDatabase { get; private set; } = string.Empty;
@@ -71,6 +75,25 @@ namespace LumiSqlFormatter.Services
             lock (_lock)
             {
                 return _cachedProcsAndFuncs.TryGetValue(word, out canonicalName);
+            }
+        }
+
+        /// <summary>
+        /// Looks up a cached database object (Procedure, Function, Table, or View) by name or schema.name.
+        /// </summary>
+        public bool TryGetDatabaseObject(string identifier, out DatabaseObjectInfo info)
+        {
+            info = null;
+            if (string.IsNullOrWhiteSpace(identifier))
+                return false;
+
+            string normalized = identifier.Replace("[", string.Empty).Replace("]", string.Empty).Trim();
+            if (string.IsNullOrEmpty(normalized))
+                return false;
+
+            lock (_lock)
+            {
+                return _cachedObjects.TryGetValue(normalized, out info);
             }
         }
 
@@ -115,6 +138,7 @@ namespace LumiSqlFormatter.Services
                     lock (_lock)
                     {
                         _cachedProcsAndFuncs.Clear();
+                        _cachedObjects.Clear();
                         CurrentServer = connInfo.Server ?? string.Empty;
                         CurrentDatabase = connInfo.Database ?? string.Empty;
                     }
@@ -198,8 +222,14 @@ namespace LumiSqlFormatter.Services
         private void RefreshCacheInternal(ConnectionContextInfo connInfo, bool isManualTrigger)
         {
             var newCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var newObjects = new Dictionary<string, DatabaseObjectInfo>(StringComparer.OrdinalIgnoreCase);
             bool querySuccess = false;
             string lastErrorMessage = null;
+
+            string objectsSelect = "SELECT SCHEMA_NAME(schema_id) AS schema_name, name, RTRIM(type) AS obj_type FROM sys.objects WHERE type IN ('P', 'PC', 'FN', 'FS', 'FT', 'IF', 'TF', 'AF', 'X', 'U', 'V');";
+            string script = !string.IsNullOrEmpty(connInfo.Database)
+                ? $"USE [{connInfo.Database.Replace("]", "]]")}]; SELECT DB_NAME(); {objectsSelect}"
+                : $"SELECT DB_NAME(); {objectsSelect}";
 
             // Strategy 1: Use SMO ServerConnection if available (SSMS native, supports all auth, MFA, tokens, encryption)
             if (connInfo.ServerConnection != null)
@@ -207,7 +237,6 @@ namespace LumiSqlFormatter.Services
                 try
                 {
                     var serverConn = connInfo.ServerConnection;
-                    // Check if open, if not connect
                     var isOpenProp = serverConn.GetType().GetProperty("IsOpen", BindingFlags.Public | BindingFlags.Instance);
                     bool isOpen = isOpenProp != null && (bool)isOpenProp.GetValue(serverConn);
                     if (!isOpen)
@@ -216,7 +245,6 @@ namespace LumiSqlFormatter.Services
                         connectMethod?.Invoke(serverConn, null);
                     }
 
-                    // Change database if needed
                     if (!string.IsNullOrEmpty(connInfo.Database))
                     {
                         try
@@ -227,14 +255,9 @@ namespace LumiSqlFormatter.Services
                         catch { }
                     }
 
-                    // Execute query via ExecuteWithResults or ExecuteReader
                     var execMethod = serverConn.GetType().GetMethod("ExecuteWithResults", new[] { typeof(string) });
                     if (execMethod != null)
                     {
-                        string script = !string.IsNullOrEmpty(connInfo.Database)
-                            ? $"USE [{connInfo.Database.Replace("]", "]]")}]; SELECT DB_NAME(); SELECT name FROM sys.objects WHERE type IN ('P', 'PC', 'FN', 'FS', 'FT', 'IF', 'TF', 'AF', 'X');"
-                            : "SELECT DB_NAME(); SELECT name FROM sys.objects WHERE type IN ('P', 'PC', 'FN', 'FS', 'FT', 'IF', 'TF', 'AF', 'X');";
-
                         var ds = execMethod.Invoke(serverConn, new object[] { script }) as DataSet;
                         if (ds != null && ds.Tables.Count > 0)
                         {
@@ -251,32 +274,18 @@ namespace LumiSqlFormatter.Services
                                 }
                                 objTable = ds.Tables[1];
                             }
-                            else if (ds.Tables[0].Rows.Count > 0 && ds.Tables[0].Columns.Count == 1 &&
-                                     !ds.Tables[0].Columns[0].ColumnName.Equals("name", StringComparison.OrdinalIgnoreCase))
-                            {
-                                string resolvedDb = ds.Tables[0].Rows[0][0].ToString();
-                                if (!string.IsNullOrEmpty(resolvedDb))
-                                {
-                                    connInfo.Database = resolvedDb;
-                                }
-                            }
 
                             foreach (DataRow row in objTable.Rows)
                             {
-                                if (!row.IsNull(0))
-                                {
-                                    string name = row[0].ToString();
-                                    if (!string.IsNullOrEmpty(name))
-                                    {
-                                        newCache[name] = name;
-                                    }
-                                }
+                                string schema = row.Table.Columns.Count >= 3 && !row.IsNull(0) ? row[0].ToString() : "dbo";
+                                string name = row.Table.Columns.Count >= 3 ? (!row.IsNull(1) ? row[1].ToString() : null) : (!row.IsNull(0) ? row[0].ToString() : null);
+                                string typeCode = row.Table.Columns.Count >= 3 && !row.IsNull(2) ? row[2].ToString().Trim() : "P";
+                                AddCatalogRow(schema, name, typeCode, newCache, newObjects);
                             }
                             querySuccess = true;
                         }
                     }
 
-                    // If database wasn't known beforehand, read it from ServerConnection
                     if (string.IsNullOrEmpty(connInfo.Database))
                     {
                         var curDbProp = serverConn.GetType().GetProperty("CurrentDatabase", BindingFlags.Public | BindingFlags.Instance) ??
@@ -290,7 +299,7 @@ namespace LumiSqlFormatter.Services
                 }
             }
 
-            // Strategy 2: Use active SSMS IDbConnection directly if Strategy 1 did not succeed
+            // Strategy 2: Use active SSMS IDbConnection directly
             if (!querySuccess && connInfo.ActiveConnection != null)
             {
                 try
@@ -301,7 +310,7 @@ namespace LumiSqlFormatter.Services
                     }
 
                     string resolvedDb = connInfo.Database;
-                    ExecuteMetadataQuery(connInfo.ActiveConnection, newCache, ref resolvedDb);
+                    ExecuteMetadataQuery(connInfo.ActiveConnection, newCache, newObjects, ref resolvedDb);
                     querySuccess = true;
 
                     if (!string.IsNullOrEmpty(resolvedDb))
@@ -319,20 +328,10 @@ namespace LumiSqlFormatter.Services
                 }
             }
 
-            // Strategy 3: Try Microsoft.Data.SqlClient (used by SSMS 19+) if available in AppDomain
+            // Strategy 3: Try Microsoft.Data.SqlClient
             if (!querySuccess && !string.IsNullOrEmpty(connInfo.ConnectionString))
             {
-                Type mdsConnType = null;
-                foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
-                {
-                    if (asm.GetName().Name.StartsWith("Microsoft.Data.SqlClient", StringComparison.OrdinalIgnoreCase))
-                    {
-                        mdsConnType = asm.GetType("Microsoft.Data.SqlClient.SqlConnection");
-                        if (mdsConnType != null)
-                            break;
-                    }
-                }
-
+                Type mdsConnType = GetMicrosoftDataSqlClientConnectionType();
                 if (mdsConnType != null)
                 {
                     try
@@ -341,7 +340,7 @@ namespace LumiSqlFormatter.Services
                         {
                             mdsConn.Open();
                             string resolvedDb = connInfo.Database;
-                            ExecuteMetadataQuery(mdsConn, newCache, ref resolvedDb);
+                            ExecuteMetadataQuery(mdsConn, newCache, newObjects, ref resolvedDb);
                             querySuccess = true;
 
                             if (!string.IsNullOrEmpty(resolvedDb))
@@ -370,7 +369,7 @@ namespace LumiSqlFormatter.Services
                     {
                         sqlConn.Open();
                         string resolvedDb = connInfo.Database;
-                        ExecuteMetadataQuery(sqlConn, newCache, ref resolvedDb);
+                        ExecuteMetadataQuery(sqlConn, newCache, newObjects, ref resolvedDb);
                         querySuccess = true;
 
                         if (!string.IsNullOrEmpty(resolvedDb))
@@ -387,7 +386,6 @@ namespace LumiSqlFormatter.Services
                 {
                     lastErrorMessage = ex.Message;
 
-                    // Fallback attempt: if Encrypt setting caused failure, try with Encrypt=False
                     if (!connInfo.ConnectionString.Contains("Encrypt=False"))
                     {
                         try
@@ -397,7 +395,7 @@ namespace LumiSqlFormatter.Services
                             {
                                 sqlConn.Open();
                                 string resolvedDb = connInfo.Database;
-                                ExecuteMetadataQuery(sqlConn, newCache, ref resolvedDb);
+                                ExecuteMetadataQuery(sqlConn, newCache, newObjects, ref resolvedDb);
                                 querySuccess = true;
 
                                 if (!string.IsNullOrEmpty(resolvedDb))
@@ -423,6 +421,7 @@ namespace LumiSqlFormatter.Services
                 lock (_lock)
                 {
                     _cachedProcsAndFuncs = newCache;
+                    _cachedObjects = newObjects;
                     CurrentServer = connInfo.Server ?? string.Empty;
                     CurrentDatabase = connInfo.Database ?? string.Empty;
                     LastRefreshedTime = DateTime.Now;
@@ -431,7 +430,7 @@ namespace LumiSqlFormatter.Services
                 if (isManualTrigger)
                 {
                     string dbName = string.IsNullOrEmpty(CurrentDatabase) ? "Database" : CurrentDatabase;
-                    ShowStatus($"Lumi SQL: Đã làm mới cache [{dbName}] ({newCache.Count} procedures & functions).");
+                    ShowStatus($"Lumi SQL: Đã làm mới cache [{dbName}] ({newCache.Count} procedures & functions, {newObjects.Count} entries).");
                 }
 
                 CacheUpdated?.Invoke(this, EventArgs.Empty);
@@ -443,7 +442,73 @@ namespace LumiSqlFormatter.Services
             }
         }
 
-        private void ExecuteMetadataQuery(IDbConnection conn, Dictionary<string, string> targetDict, ref string databaseName)
+        private static Type GetMicrosoftDataSqlClientConnectionType()
+        {
+            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                if (asm.GetName().Name.StartsWith("Microsoft.Data.SqlClient", StringComparison.OrdinalIgnoreCase))
+                {
+                    var t = asm.GetType("Microsoft.Data.SqlClient.SqlConnection");
+                    if (t != null)
+                        return t;
+                }
+            }
+            return null;
+        }
+
+        private static void AddCatalogRow(
+            string schema,
+            string name,
+            string typeCode,
+            Dictionary<string, string> procsAndFuncs,
+            Dictionary<string, DatabaseObjectInfo> objectsDict)
+        {
+            if (string.IsNullOrEmpty(name))
+                return;
+
+            string resolvedSchema = string.IsNullOrEmpty(schema) ? "dbo" : schema;
+            string code = (typeCode ?? string.Empty).Trim().ToUpperInvariant();
+
+            DatabaseObjectKind kind;
+            if (code == "U")
+            {
+                kind = DatabaseObjectKind.Table;
+            }
+            else if (code == "V")
+            {
+                kind = DatabaseObjectKind.View;
+            }
+            else if (code == "FN" || code == "FS" || code == "FT" || code == "IF" || code == "TF" || code == "AF")
+            {
+                kind = DatabaseObjectKind.Function;
+                procsAndFuncs[name] = name;
+            }
+            else
+            {
+                kind = DatabaseObjectKind.Procedure;
+                procsAndFuncs[name] = name;
+            }
+
+            var info = new DatabaseObjectInfo
+            {
+                Schema = resolvedSchema,
+                Name = name,
+                TypeCode = code,
+                Kind = kind
+            };
+
+            objectsDict[info.FullName] = info;
+            if (!objectsDict.ContainsKey(name) || string.Equals(resolvedSchema, "dbo", StringComparison.OrdinalIgnoreCase))
+            {
+                objectsDict[name] = info;
+            }
+        }
+
+        private void ExecuteMetadataQuery(
+            IDbConnection conn,
+            Dictionary<string, string> targetDict,
+            Dictionary<string, DatabaseObjectInfo> targetObjects,
+            ref string databaseName)
         {
             if (!string.IsNullOrEmpty(databaseName))
             {
@@ -457,9 +522,10 @@ namespace LumiSqlFormatter.Services
                 catch { }
             }
 
+            string objectsSelect = "SELECT SCHEMA_NAME(schema_id) AS schema_name, name, RTRIM(type) AS obj_type FROM sys.objects WHERE type IN ('P', 'PC', 'FN', 'FS', 'FT', 'IF', 'TF', 'AF', 'X', 'U', 'V');";
             string script = !string.IsNullOrEmpty(databaseName)
-                ? $"USE [{databaseName.Replace("]", "]]")}]; SELECT DB_NAME(); SELECT name FROM sys.objects WHERE type IN ('P', 'PC', 'FN', 'FS', 'FT', 'IF', 'TF', 'AF', 'X');"
-                : "SELECT DB_NAME(); SELECT name FROM sys.objects WHERE type IN ('P', 'PC', 'FN', 'FS', 'FT', 'IF', 'TF', 'AF', 'X');";
+                ? $"USE [{databaseName.Replace("]", "]]")}]; SELECT DB_NAME(); {objectsSelect}"
+                : $"SELECT DB_NAME(); {objectsSelect}";
 
             try
             {
@@ -482,14 +548,10 @@ namespace LumiSqlFormatter.Services
                         {
                             while (reader.Read())
                             {
-                                if (!reader.IsDBNull(0))
-                                {
-                                    string name = reader.GetString(0);
-                                    if (!string.IsNullOrEmpty(name))
-                                    {
-                                        targetDict[name] = name;
-                                    }
-                                }
+                                string schema = reader.FieldCount >= 3 && !reader.IsDBNull(0) ? reader.GetString(0) : "dbo";
+                                string name = reader.FieldCount >= 3 ? (!reader.IsDBNull(1) ? reader.GetString(1) : null) : (!reader.IsDBNull(0) ? reader.GetString(0) : null);
+                                string typeCode = reader.FieldCount >= 3 && !reader.IsDBNull(2) ? reader.GetString(2) : "P";
+                                AddCatalogRow(schema, name, typeCode, targetDict, targetObjects);
                             }
                         }
                     }
@@ -497,24 +559,18 @@ namespace LumiSqlFormatter.Services
             }
             catch
             {
-                // Fallback: single statement sys.objects
-                string singleQuery = @"SELECT name FROM sys.objects WHERE type IN ('P', 'PC', 'FN', 'FS', 'FT', 'IF', 'TF', 'AF', 'X')";
                 using (var cmd = conn.CreateCommand())
                 {
-                    cmd.CommandText = singleQuery;
+                    cmd.CommandText = objectsSelect;
                     cmd.CommandTimeout = 15;
                     using (var reader = cmd.ExecuteReader())
                     {
                         while (reader.Read())
                         {
-                            if (!reader.IsDBNull(0))
-                            {
-                                string name = reader.GetString(0);
-                                if (!string.IsNullOrEmpty(name))
-                                {
-                                    targetDict[name] = name;
-                                }
-                            }
+                            string schema = reader.FieldCount >= 3 && !reader.IsDBNull(0) ? reader.GetString(0) : "dbo";
+                            string name = reader.FieldCount >= 3 ? (!reader.IsDBNull(1) ? reader.GetString(1) : null) : (!reader.IsDBNull(0) ? reader.GetString(0) : null);
+                            string typeCode = reader.FieldCount >= 3 && !reader.IsDBNull(2) ? reader.GetString(2) : "P";
+                            AddCatalogRow(schema, name, typeCode, targetDict, targetObjects);
                         }
                     }
                 }
@@ -524,6 +580,326 @@ namespace LumiSqlFormatter.Services
                     try { databaseName = conn.Database; } catch { }
                 }
             }
+        }
+
+        public class ObjectPreviewResult
+        {
+            public bool Success { get; set; }
+            public string Definition { get; set; }
+            public string Summary { get; set; }
+            public bool FromCache { get; set; }
+            public DateTime? FetchedAt { get; set; }
+            public string ErrorMessage { get; set; }
+        }
+
+        /// <summary>
+        /// Fetches the T-SQL definition (Procedures, Functions, Views) or CREATE TABLE schema (Tables)
+        /// from cache or directly from SQL Server when forceRefresh is true.
+        /// </summary>
+        public async Task<ObjectPreviewResult> GetObjectPreviewAsync(DatabaseObjectInfo obj, bool forceRefresh = false)
+        {
+            if (obj == null)
+            {
+                return new ObjectPreviewResult { Success = false, ErrorMessage = "Object is null." };
+            }
+
+            if (!forceRefresh && !string.IsNullOrEmpty(obj.CachedDefinition))
+            {
+                return new ObjectPreviewResult
+                {
+                    Success = true,
+                    Definition = obj.CachedDefinition,
+                    Summary = obj.CachedSummary,
+                    FromCache = true,
+                    FetchedAt = obj.DefinitionFetchedAt
+                };
+            }
+
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            var connInfo = ResolveActiveConnectionInfo();
+            await Task.Yield();
+
+            if (connInfo == null ||
+                (string.IsNullOrEmpty(connInfo.ConnectionString) &&
+                 connInfo.ActiveConnection == null &&
+                 connInfo.ServerConnection == null))
+            {
+                return new ObjectPreviewResult
+                {
+                    Success = false,
+                    ErrorMessage = "Không tìm thấy kết nối database active."
+                };
+            }
+
+            return await Task.Run(() => FetchObjectPreviewInternal(connInfo, obj));
+        }
+
+        private ObjectPreviewResult FetchObjectPreviewInternal(ConnectionContextInfo connInfo, DatabaseObjectInfo obj)
+        {
+            string escapedFull = $"[{obj.Schema.Replace("]", "]]")}].[{obj.Name.Replace("]", "]]")}]";
+            string dbPrefix = !string.IsNullOrEmpty(connInfo.Database)
+                ? $"USE [{connInfo.Database.Replace("]", "]]")}]; "
+                : string.Empty;
+
+            if (obj.Kind == DatabaseObjectKind.Table)
+            {
+                string tableQuery = dbPrefix +
+                    $"SELECT c.column_id, c.name AS column_name, TYPE_NAME(c.user_type_id) AS data_type, " +
+                    $"c.max_length, c.precision, c.scale, c.is_nullable, c.is_identity, " +
+                    $"OBJECT_DEFINITION(c.default_object_id) AS default_def, " +
+                    $"CASE WHEN ic.column_id IS NOT NULL THEN 1 ELSE 0 END AS is_pk " +
+                    $"FROM sys.columns c " +
+                    $"LEFT JOIN sys.indexes i ON i.object_id = c.object_id AND i.is_primary_key = 1 " +
+                    $"LEFT JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id AND ic.column_id = c.column_id " +
+                    $"WHERE c.object_id = OBJECT_ID(N'{escapedFull.Replace("'", "''")}') " +
+                    $"ORDER BY c.column_id;";
+
+                var ds = ExecuteQueryDataSet(connInfo, tableQuery, out string err);
+                if (ds == null || ds.Tables.Count == 0)
+                {
+                    return new ObjectPreviewResult
+                    {
+                        Success = false,
+                        ErrorMessage = string.IsNullOrEmpty(err) ? "Không thể truy vấn cấu trúc bảng." : err
+                    };
+                }
+
+                DataTable colTable = ds.Tables[ds.Tables.Count - 1];
+                if (colTable.Rows.Count == 0)
+                {
+                    return new ObjectPreviewResult
+                    {
+                        Success = false,
+                        ErrorMessage = $"Không tìm thấy cột nào cho {escapedFull} (có thể bảng đã bị xóa hoặc đổi tên)."
+                    };
+                }
+
+                var sb = new StringBuilder();
+                sb.AppendLine($"CREATE TABLE {escapedFull}");
+                sb.AppendLine("(");
+
+                var pkCols = new List<string>();
+                for (int i = 0; i < colTable.Rows.Count; i++)
+                {
+                    DataRow r = colTable.Rows[i];
+                    string colName = r["column_name"].ToString();
+                    string dataType = r["data_type"].ToString();
+                    int maxLen = Convert.ToInt32(r["max_length"]);
+                    int prec = Convert.ToInt32(r["precision"]);
+                    int scale = Convert.ToInt32(r["scale"]);
+                    bool isNullable = Convert.ToBoolean(r["is_nullable"]);
+                    bool isIdentity = Convert.ToBoolean(r["is_identity"]);
+                    string defaultDef = r["default_def"] == DBNull.Value ? null : r["default_def"].ToString();
+                    bool isPk = Convert.ToInt32(r["is_pk"]) == 1;
+
+                    if (isPk)
+                    {
+                        pkCols.Add($"[{colName}]");
+                    }
+
+                    string formattedType = FormatSqlDataType(dataType, maxLen, prec, scale);
+                    string line = $"    [{colName}] {formattedType}";
+                    if (isIdentity)
+                        line += " IDENTITY(1,1)";
+                    line += isNullable ? " NULL" : " NOT NULL";
+                    if (!string.IsNullOrWhiteSpace(defaultDef))
+                        line += $" DEFAULT {defaultDef}";
+
+                    bool hasComma = (i < colTable.Rows.Count - 1) || pkCols.Count > 0;
+                    sb.AppendLine(hasComma ? line + "," : line);
+                }
+
+                if (pkCols.Count > 0)
+                {
+                    sb.AppendLine($"    CONSTRAINT [PK_{obj.Name}] PRIMARY KEY ({string.Join(", ", pkCols)})");
+                }
+
+                sb.Append(");");
+
+                string summary = $"{colTable.Rows.Count} columns" + (pkCols.Count > 0 ? $" • PK: {string.Join(", ", pkCols)}" : "");
+                obj.CachedDefinition = sb.ToString();
+                obj.CachedSummary = summary;
+                obj.DefinitionFetchedAt = DateTime.Now;
+
+                return new ObjectPreviewResult
+                {
+                    Success = true,
+                    Definition = obj.CachedDefinition,
+                    Summary = obj.CachedSummary,
+                    FromCache = false,
+                    FetchedAt = obj.DefinitionFetchedAt
+                };
+            }
+            else
+            {
+                string defQuery = dbPrefix +
+                    $"SELECT OBJECT_DEFINITION(OBJECT_ID(N'{escapedFull.Replace("'", "''")}')) AS definition;";
+
+                var ds = ExecuteQueryDataSet(connInfo, defQuery, out string err);
+                if (ds == null || ds.Tables.Count == 0)
+                {
+                    return new ObjectPreviewResult
+                    {
+                        Success = false,
+                        ErrorMessage = string.IsNullOrEmpty(err) ? "Không thể truy vấn định nghĩa đối tượng." : err
+                    };
+                }
+
+                DataTable defTable = ds.Tables[ds.Tables.Count - 1];
+                string defText = defTable.Rows.Count > 0 && defTable.Rows[0][0] != DBNull.Value
+                    ? defTable.Rows[0][0].ToString().Trim()
+                    : null;
+
+                if (string.IsNullOrEmpty(defText))
+                {
+                    defText = $"-- Định nghĩa của {escapedFull} không khả dụng (có thể đối tượng bị mã hóa WITH ENCRYPTION hoặc là đối tượng hệ thống).";
+                }
+
+                string dbLabel = string.IsNullOrEmpty(connInfo.Database) ? "Active DB" : connInfo.Database;
+                string summary = $"{obj.TypeDisplayName} • {dbLabel}";
+                obj.CachedDefinition = defText;
+                obj.CachedSummary = summary;
+                obj.DefinitionFetchedAt = DateTime.Now;
+
+                return new ObjectPreviewResult
+                {
+                    Success = true,
+                    Definition = obj.CachedDefinition,
+                    Summary = obj.CachedSummary,
+                    FromCache = false,
+                    FetchedAt = obj.DefinitionFetchedAt
+                };
+            }
+        }
+
+        private static string FormatSqlDataType(string dataType, int maxLength, int precision, int scale)
+        {
+            string t = (dataType ?? string.Empty).ToUpperInvariant();
+            switch (t)
+            {
+                case "NVARCHAR":
+                case "NCHAR":
+                    return maxLength == -1 ? $"{t}(MAX)" : $"{t}({maxLength / 2})";
+                case "VARCHAR":
+                case "CHAR":
+                case "VARBINARY":
+                case "BINARY":
+                    return maxLength == -1 ? $"{t}(MAX)" : $"{t}({maxLength})";
+                case "DECIMAL":
+                case "NUMERIC":
+                    return $"{t}({precision}, {scale})";
+                case "DATETIME2":
+                case "DATETIMEOFFSET":
+                case "TIME":
+                    return $"{t}({scale})";
+                default:
+                    return t;
+            }
+        }
+
+        private DataSet ExecuteQueryDataSet(ConnectionContextInfo connInfo, string sql, out string errorMessage)
+        {
+            errorMessage = null;
+
+            // Strategy 1: SMO ServerConnection
+            if (connInfo.ServerConnection != null)
+            {
+                try
+                {
+                    var serverConn = connInfo.ServerConnection;
+                    var isOpenProp = serverConn.GetType().GetProperty("IsOpen", BindingFlags.Public | BindingFlags.Instance);
+                    bool isOpen = isOpenProp != null && (bool)isOpenProp.GetValue(serverConn);
+                    if (!isOpen)
+                    {
+                        serverConn.GetType().GetMethod("Connect", Type.EmptyTypes)?.Invoke(serverConn, null);
+                    }
+
+                    var execMethod = serverConn.GetType().GetMethod("ExecuteWithResults", new[] { typeof(string) });
+                    if (execMethod != null)
+                    {
+                        var ds = execMethod.Invoke(serverConn, new object[] { sql }) as DataSet;
+                        if (ds != null && ds.Tables.Count > 0)
+                            return ds;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    errorMessage = ex.InnerException?.Message ?? ex.Message;
+                }
+            }
+
+            // Strategy 2: Active IDbConnection
+            if (connInfo.ActiveConnection != null)
+            {
+                try
+                {
+                    if (connInfo.ActiveConnection.State != ConnectionState.Open)
+                        connInfo.ActiveConnection.Open();
+
+                    return ReadDataSetFromConnection(connInfo.ActiveConnection, sql);
+                }
+                catch (Exception ex)
+                {
+                    errorMessage = ex.Message;
+                }
+            }
+
+            // Strategy 3: Microsoft.Data.SqlClient
+            if (!string.IsNullOrEmpty(connInfo.ConnectionString))
+            {
+                Type mdsConnType = GetMicrosoftDataSqlClientConnectionType();
+                if (mdsConnType != null)
+                {
+                    try
+                    {
+                        using (var mdsConn = (IDbConnection)Activator.CreateInstance(mdsConnType, connInfo.ConnectionString))
+                        {
+                            mdsConn.Open();
+                            return ReadDataSetFromConnection(mdsConn, sql);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        errorMessage = ex.Message;
+                    }
+                }
+
+                // Strategy 4: System.Data.SqlClient
+                try
+                {
+                    using (var sqlConn = new System.Data.SqlClient.SqlConnection(connInfo.ConnectionString))
+                    {
+                        sqlConn.Open();
+                        return ReadDataSetFromConnection(sqlConn, sql);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    errorMessage = ex.Message;
+                }
+            }
+
+            return null;
+        }
+
+        private static DataSet ReadDataSetFromConnection(IDbConnection conn, string sql)
+        {
+            var ds = new DataSet();
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = sql;
+                cmd.CommandTimeout = 15;
+                using (var reader = cmd.ExecuteReader())
+                {
+                    do
+                    {
+                        var dt = new DataTable();
+                        dt.Load(reader);
+                        ds.Tables.Add(dt);
+                    } while (!reader.IsClosed && reader.NextResult());
+                }
+            }
+            return ds;
         }
 
         /// <summary>

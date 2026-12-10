@@ -23,6 +23,7 @@ namespace LumiSqlFormatter.Models
         public CasingStyle FunctionCasing { get; set; } = CasingStyle.Uppercase;
         public bool EnableSnippets { get; set; } = true;
         public bool EnableSnippetSuggestions { get; set; } = true;
+        public bool EnableObjectPreview { get; set; } = true;
         public string SnippetsDirectoryPath { get; set; } = string.Empty;
         public SnippetTheme SnippetTheme { get; set; } = SnippetTheme.Dark;
 
@@ -41,6 +42,7 @@ namespace LumiSqlFormatter.Models
                 FunctionCasing = this.FunctionCasing,
                 EnableSnippets = this.EnableSnippets,
                 EnableSnippetSuggestions = this.EnableSnippetSuggestions,
+                EnableObjectPreview = this.EnableObjectPreview,
                 SnippetsDirectoryPath = this.SnippetsDirectoryPath,
                 SnippetTheme = this.SnippetTheme,
                 FormatUppercaseShortcut = this.FormatUppercaseShortcut,

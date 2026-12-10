@@ -1,7 +1,7 @@
 # Lumi SQL Formatter & Smart Snippets (PHONGNT)
 
 [![SSMS Support](https://img.shields.io/badge/SSMS-21%20%7C%2022%2B%20(x64)-007ACC.svg)](https://learn.microsoft.com/en-us/sql/ssms/download-sql-server-management-studio-ssms)
-[![VSIX Version](https://img.shields.io/badge/version-1.1.7-2D7D9A.svg)](https://github.com/nguyenthanhphong0713/LumiSqlFormatter/releases)
+[![VSIX Version](https://img.shields.io/badge/version-1.1.8-2D7D9A.svg)](https://github.com/nguyenthanhphong0713/LumiSqlFormatter/releases)
 [![Author](https://img.shields.io/badge/author-PHONGNT-107C41.svg)](https://github.com/nguyenthanhphong0713)
 
 **[English](#english) | [Tiếng Việt](#tiếng-việt)**
@@ -71,7 +71,7 @@ LumiSqlFormatter/
 ├── README.md                                   # Project overview (EN & VI)
 └── LumiSqlFormatter/
     ├── LumiSqlFormatter.csproj                 # VSSDK 17.0 & SSMS x64 project (.NET 4.8)
-    ├── source.extension.vsixmanifest           # VSIX Manifest (v1.1.7, amd64)
+    ├── source.extension.vsixmanifest           # VSIX Manifest (v1.1.8, amd64)
     ├── ExtensionPackage.cs                     # AsyncPackage registering Top-Menu, ToolWindow, OptionsPage
     ├── ExtensionPackage.vsct                   # Top-Level Menu "Lumi SQL" definitions
     ├── PostProcessVsix.ps1                     # SSMS VsixV2 packaging automation script
@@ -82,7 +82,7 @@ LumiSqlFormatter/
     │   ├── Styles/ThemeStyles.xaml             # Shared WPF design tokens & control styles
     │   ├── Views/                              # SettingsView, QuickSnippetWindow, SnippetSuggestionPopup
     │   └── ViewModels/                         # SettingsViewModel, QuickSnippetViewModel
-    └── Properties/                             # AssemblyInfo.cs (v1.1.7.0)
+    └── Properties/                             # AssemblyInfo.cs (v1.1.8.0)
 ```
 
 ---

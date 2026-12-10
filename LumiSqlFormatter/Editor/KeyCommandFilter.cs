@@ -1,7 +1,9 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Windows;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Threading;
 using LumiSqlFormatter.Models;
 using LumiSqlFormatter.Services;
 using LumiSqlFormatter.UI.Views;
@@ -9,6 +11,7 @@ using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.OLE.Interop;
 using Microsoft.VisualStudio.Text;
 using Microsoft.VisualStudio.Text.Editor;
+using Microsoft.VisualStudio.Text.Formatting;
 using Microsoft.VisualStudio.TextManager.Interop;
 
 namespace LumiSqlFormatter.Editor
@@ -23,6 +26,14 @@ namespace LumiSqlFormatter.Editor
 
         private readonly Popup _suggestionPopup;
         private readonly SnippetSuggestionPopup _popupContent;
+
+        private readonly Popup _objectPreviewPopup;
+        private readonly ObjectPreviewPopup _objectPreviewContent;
+        private readonly DispatcherTimer _hoverDwellTimer;
+        private readonly DispatcherTimer _hoverCloseTimer;
+        private Point _lastMousePoint;
+        private DatabaseObjectInfo _pendingHoverObject;
+        private SnapshotSpan? _pendingHoverSpan;
 
         public static KeyCommandFilter CurrentActiveFilter { get; private set; }
         public static IWpfTextView CurrentActiveTextView => CurrentActiveFilter?._textView;
@@ -53,6 +64,30 @@ namespace LumiSqlFormatter.Editor
                 AllowsTransparency = true,
                 Placement = PlacementMode.Relative
             };
+
+            // Initialize Object Definition Preview Popup (Redgate-style hover preview)
+            _objectPreviewContent = new ObjectPreviewPopup();
+            _objectPreviewContent.RefreshRequested += OnObjectPreviewRefreshRequested;
+            _objectPreviewContent.CloseRequested += (s, e) => CloseObjectPreviewPopup();
+            _objectPreviewContent.MouseEnter += (s, e) => _hoverCloseTimer?.Stop();
+            _objectPreviewContent.MouseLeave += (s, e) => _hoverCloseTimer?.Start();
+
+            _objectPreviewPopup = new Popup
+            {
+                Child = _objectPreviewContent,
+                StaysOpen = false,
+                AllowsTransparency = true,
+                Placement = PlacementMode.Relative
+            };
+
+            _hoverDwellTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(380) };
+            _hoverDwellTimer.Tick += OnHoverDwellTimerTick;
+
+            _hoverCloseTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+            _hoverCloseTimer.Tick += OnHoverCloseTimerTick;
+
+            _textView.VisualElement.MouseMove += OnTextViewMouseMove;
+            _textView.VisualElement.MouseLeave += OnTextViewMouseLeave;
         }
 
         public static void FormatTextView(IWpfTextView textView, BatchFormatMode mode)
@@ -105,6 +140,12 @@ namespace LumiSqlFormatter.Editor
         {
             try
             {
+                if (e.Key == Key.Escape && _objectPreviewPopup.IsOpen)
+                {
+                    CloseObjectPreviewPopup();
+                    e.Handled = true;
+                    return;
+                }
                 // Check for Format Uppercase shortcut
                 if (ShortcutHelper.Matches(e, _settingsService.Settings.FormatUppercaseShortcut))
                 {
@@ -147,15 +188,213 @@ namespace LumiSqlFormatter.Editor
         {
             try
             {
+                _hoverDwellTimer?.Stop();
+                _hoverCloseTimer?.Stop();
+                CloseObjectPreviewPopup();
+
                 if (_textView != null && _textView.VisualElement != null)
                 {
                     _textView.VisualElement.PreviewKeyDown -= OnTextViewPreviewKeyDown;
+                    _textView.VisualElement.MouseMove -= OnTextViewMouseMove;
+                    _textView.VisualElement.MouseLeave -= OnTextViewMouseLeave;
                     _textView.Closed -= OnTextViewClosed;
                 }
             }
             catch (Exception)
             {
             }
+        }
+
+        private void OnTextViewMouseMove(object sender, MouseEventArgs e)
+        {
+            if (!(_settingsService.Settings?.EnableObjectPreview ?? true))
+                return;
+
+            if (_suggestionPopup.IsOpen)
+                return;
+
+            Point pt = e.GetPosition(_textView.VisualElement);
+            if (Math.Abs(pt.X - _lastMousePoint.X) < 3 && Math.Abs(pt.Y - _lastMousePoint.Y) < 3)
+                return;
+
+            _lastMousePoint = pt;
+
+            if (TryGetObjectAtVisualPoint(pt, out var dbObj, out var span))
+            {
+                _hoverCloseTimer.Stop();
+                if (_objectPreviewPopup.IsOpen && _objectPreviewContent.CurrentObject != null &&
+                    string.Equals(_objectPreviewContent.CurrentObject.FullName, dbObj.FullName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+
+                _pendingHoverObject = dbObj;
+                _pendingHoverSpan = span;
+                _hoverDwellTimer.Stop();
+                _hoverDwellTimer.Start();
+            }
+            else
+            {
+                _hoverDwellTimer.Stop();
+                _pendingHoverObject = null;
+                _pendingHoverSpan = null;
+                if (_objectPreviewPopup.IsOpen && !_objectPreviewContent.IsMouseOver)
+                {
+                    _hoverCloseTimer.Start();
+                }
+            }
+        }
+
+        private void OnTextViewMouseLeave(object sender, MouseEventArgs e)
+        {
+            _hoverDwellTimer.Stop();
+            if (_objectPreviewPopup.IsOpen && !_objectPreviewContent.IsMouseOver)
+            {
+                _hoverCloseTimer.Start();
+            }
+        }
+
+        private void OnHoverCloseTimerTick(object sender, EventArgs e)
+        {
+            _hoverCloseTimer.Stop();
+            if (!_objectPreviewContent.IsMouseOver)
+            {
+                CloseObjectPreviewPopup();
+            }
+        }
+
+        private async void OnHoverDwellTimerTick(object sender, EventArgs e)
+        {
+            _hoverDwellTimer.Stop();
+            var obj = _pendingHoverObject;
+            var span = _pendingHoverSpan;
+            if (obj == null || !span.HasValue || _textView.IsClosed)
+                return;
+
+            await ShowObjectPreviewAsync(obj, span.Value, forceRefresh: false);
+        }
+
+        private async void OnObjectPreviewRefreshRequested(object sender, EventArgs e)
+        {
+            var obj = _objectPreviewContent.CurrentObject;
+            if (obj == null)
+                return;
+
+            var theme = _settingsService.Settings?.SnippetTheme ?? SnippetTheme.Dark;
+            _objectPreviewContent.SetLoading(obj, theme);
+            var result = await DatabaseMetadataCacheService.Instance.GetObjectPreviewAsync(obj, forceRefresh: true);
+            if (_objectPreviewPopup.IsOpen && _objectPreviewContent.CurrentObject == obj)
+            {
+                _objectPreviewContent.SetPreviewResult(obj, result, theme);
+            }
+        }
+
+        private async System.Threading.Tasks.Task ShowObjectPreviewAsync(DatabaseObjectInfo obj, SnapshotSpan span, bool forceRefresh)
+        {
+            try
+            {
+                var line = _textView.TextViewLines.GetTextViewLineContainingBufferPosition(span.Start);
+                if (line == null)
+                    return;
+
+                var bounds = line.GetCharacterBounds(span.Start);
+                var theme = _settingsService.Settings?.SnippetTheme ?? SnippetTheme.Dark;
+
+                _objectPreviewPopup.PlacementTarget = _textView.VisualElement;
+                _objectPreviewPopup.HorizontalOffset = Math.Max(0, bounds.Left - _textView.ViewportLeft);
+                _objectPreviewPopup.VerticalOffset = Math.Max(0, bounds.Bottom - _textView.ViewportTop + 6);
+
+                _objectPreviewContent.SetLoading(obj, theme);
+                _objectPreviewPopup.IsOpen = true;
+
+                var result = await DatabaseMetadataCacheService.Instance.GetObjectPreviewAsync(obj, forceRefresh);
+                if (_objectPreviewPopup.IsOpen && _objectPreviewContent.CurrentObject == obj)
+                {
+                    _objectPreviewContent.SetPreviewResult(obj, result, theme);
+                }
+            }
+            catch
+            {
+                CloseObjectPreviewPopup();
+            }
+        }
+
+        private void CloseObjectPreviewPopup()
+        {
+            _hoverDwellTimer?.Stop();
+            _hoverCloseTimer?.Stop();
+            if (_objectPreviewPopup != null)
+            {
+                _objectPreviewPopup.IsOpen = false;
+            }
+        }
+
+        private bool TryGetObjectAtVisualPoint(Point visualPoint, out DatabaseObjectInfo obj, out SnapshotSpan span)
+        {
+            obj = null;
+            span = default(SnapshotSpan);
+
+            try
+            {
+                double textY = visualPoint.Y + _textView.ViewportTop;
+                double textX = visualPoint.X + _textView.ViewportLeft;
+
+                ITextViewLine line = _textView.TextViewLines.GetTextViewLineContainingYCoordinate(textY);
+                if (line == null || line.VisibilityState == VisibilityState.Hidden)
+                    return false;
+
+                SnapshotPoint? bufferPos = line.GetBufferPositionFromXCoordinate(textX, true);
+                if (!bufferPos.HasValue)
+                    return false;
+
+                var snapshot = _textView.TextSnapshot;
+                int pos = bufferPos.Value.Position;
+                if (pos >= snapshot.Length)
+                    return false;
+
+                // Expand left/right across identifier characters including dots and brackets for schema.object
+                int start = pos;
+                while (start > 0 && IsSqlObjectChar(snapshot[start - 1]))
+                {
+                    start--;
+                }
+
+                int end = pos;
+                while (end < snapshot.Length && IsSqlObjectChar(snapshot[end]))
+                {
+                    end++;
+                }
+
+                if (end <= start)
+                    return false;
+
+                span = new SnapshotSpan(snapshot, start, end - start);
+                string token = span.GetText().Trim('.');
+                if (string.IsNullOrEmpty(token))
+                    return false;
+
+                if (DatabaseMetadataCacheService.Instance.TryGetDatabaseObject(token, out obj))
+                    return true;
+
+                // If qualified (e.g. alias.TableName), try the last segment if not found as schema.object
+                int dotIdx = token.LastIndexOf('.');
+                if (dotIdx >= 0 && dotIdx < token.Length - 1)
+                {
+                    string lastPart = token.Substring(dotIdx + 1);
+                    if (DatabaseMetadataCacheService.Instance.TryGetDatabaseObject(lastPart, out obj))
+                        return true;
+                }
+            }
+            catch
+            {
+            }
+
+            return false;
+        }
+
+        private static bool IsSqlObjectChar(char c)
+        {
+            return char.IsLetterOrDigit(c) || c == '_' || c == '.' || c == '[' || c == ']';
         }
 
         private static void SetCmdText(IntPtr pCmdText, string text)

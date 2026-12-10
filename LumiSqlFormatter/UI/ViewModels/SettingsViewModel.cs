@@ -26,6 +26,9 @@ namespace LumiSqlFormatter.UI.ViewModels
         private CasingStyle _functionCasing;
         private bool _enableSnippets;
         private bool _enableSnippetSuggestions;
+        private bool _enableObjectPreview;
+        private bool _isCheckingUpdate;
+        private string _updateButtonText = "Kiểm tra cập nhật";
         private string _snippetsDirectoryPath;
         private string _previewSql;
         private string _statusMessage;
@@ -95,6 +98,32 @@ namespace LumiSqlFormatter.UI.ViewModels
         {
             get => _enableSnippetSuggestions;
             set => SetProperty(ref _enableSnippetSuggestions, value);
+        }
+
+        public bool EnableObjectPreview
+        {
+            get => _enableObjectPreview;
+            set => SetProperty(ref _enableObjectPreview, value);
+        }
+
+        public bool IsCheckingUpdate
+        {
+            get => _isCheckingUpdate;
+            set
+            {
+                if (SetProperty(ref _isCheckingUpdate, value))
+                {
+                    OnPropertyChanged(nameof(CanCheckUpdate));
+                }
+            }
+        }
+
+        public bool CanCheckUpdate => !IsCheckingUpdate;
+
+        public string UpdateButtonText
+        {
+            get => _updateButtonText;
+            set => SetProperty(ref _updateButtonText, value);
         }
 
         private SnippetTheme _snippetTheme = SnippetTheme.Dark;
@@ -285,6 +314,7 @@ namespace LumiSqlFormatter.UI.ViewModels
         public ICommand ReloadSnippetsCommand { get; }
         public ICommand RefreshDbCacheCommand { get; }
         public ICommand UninstallExtensionCommand { get; }
+        public ICommand CheckForUpdatesCommand { get; }
 
         public SettingsViewModel()
         {
@@ -300,6 +330,7 @@ namespace LumiSqlFormatter.UI.ViewModels
             _functionCasing = currentSettings.FunctionCasing;
             _enableSnippets = currentSettings.EnableSnippets;
             _enableSnippetSuggestions = currentSettings.EnableSnippetSuggestions;
+            _enableObjectPreview = currentSettings.EnableObjectPreview;
             _snippetsDirectoryPath = _settingsService.GetSnippetsDirectory();
             _snippetTheme = currentSettings.SnippetTheme;
             _formatUppercaseShortcut = !string.IsNullOrWhiteSpace(currentSettings.FormatUppercaseShortcut) ? currentSettings.FormatUppercaseShortcut : "Ctrl+Alt+U";
@@ -320,6 +351,7 @@ namespace LumiSqlFormatter.UI.ViewModels
             ReloadSnippetsCommand = new RelayCommand(ReloadSnippets);
             RefreshDbCacheCommand = new RelayCommand(ExecuteRefreshDbCache);
             UninstallExtensionCommand = new RelayCommand(UninstallExtension);
+            CheckForUpdatesCommand = new RelayCommand(ExecuteCheckForUpdates);
 
             DatabaseMetadataCacheService.Instance.CacheUpdated += (s, e) =>
             {
@@ -367,6 +399,7 @@ namespace LumiSqlFormatter.UI.ViewModels
                 FunctionCasing = FunctionCasing,
                 EnableSnippets = EnableSnippets,
                 EnableSnippetSuggestions = EnableSnippetSuggestions,
+                EnableObjectPreview = EnableObjectPreview,
                 SnippetsDirectoryPath = SnippetsDirectoryPath,
                 SnippetTheme = SnippetTheme,
                 FormatUppercaseShortcut = FormatUppercaseShortcut,
@@ -377,6 +410,85 @@ namespace LumiSqlFormatter.UI.ViewModels
 
             _settingsService.SaveSettings(settings);
             SetStatus("Settings saved successfully!");
+        }
+
+        private async void ExecuteCheckForUpdates()
+        {
+            if (IsCheckingUpdate)
+                return;
+
+            IsCheckingUpdate = true;
+            UpdateButtonText = "Đang kiểm tra...";
+            StatusMessage = "Đang kiểm tra phiên bản mới trên GitHub Releases...";
+
+            try
+            {
+                var result = await UpdateService.Instance.CheckForUpdatesAsync();
+                if (!result.Success)
+                {
+                    StatusMessage = $"Không thể kiểm tra cập nhật: {result.ErrorMessage}";
+                    MessageBox.Show(
+                        $"Không thể kết nối GitHub Releases để kiểm tra cập nhật.\n\nChi tiết: {result.ErrorMessage}",
+                        "Kiểm tra cập nhật",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                    return;
+                }
+
+                if (!result.HasUpdate)
+                {
+                    StatusMessage = $"Bạn đang dùng phiên bản mới nhất (v{result.CurrentVersion}).";
+                    MessageBox.Show(
+                        $"Lumi SQL Formatter đang ở phiên bản mới nhất (v{result.CurrentVersion}).",
+                        "Kiểm tra cập nhật",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Information);
+                    return;
+                }
+
+                StatusMessage = $"Đã có phiên bản mới: {result.LatestTag}!";
+                string notes = string.IsNullOrWhiteSpace(result.ReleaseNotes)
+                    ? "(Không có ghi chú phát hành)"
+                    : result.ReleaseNotes.Trim();
+
+                var confirm = MessageBox.Show(
+                    $"Đã có phiên bản mới {result.LatestTag} (hiện tại: v{result.CurrentVersion})!\n\n" +
+                    $"{notes}\n\n" +
+                    $"Bạn có muốn tải về, tự động cập nhật và khởi động lại SSMS ngay bây giờ không?",
+                    "Có bản cập nhật mới",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question);
+
+                if (confirm != DialogResult.Yes)
+                    return;
+
+                UpdateButtonText = "Đang tải...";
+                StatusMessage = $"Đang tải {result.LatestTag} từ GitHub Releases...";
+
+                string updateErr = await UpdateService.Instance.DownloadAndLaunchUpdaterAsync(result);
+                if (!string.IsNullOrEmpty(updateErr))
+                {
+                    StatusMessage = $"Lỗi cập nhật: {updateErr}";
+                    MessageBox.Show(
+                        $"Không thể tải hoặc khởi chạy trình cập nhật.\n\nChi tiết: {updateErr}",
+                        "Lỗi cập nhật",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
+                    return;
+                }
+
+                StatusMessage = "Đang đóng SSMS để áp dụng bản cập nhật...";
+                Environment.Exit(0);
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Lỗi kiểm tra cập nhật: {ex.Message}";
+            }
+            finally
+            {
+                IsCheckingUpdate = false;
+                UpdateButtonText = "Kiểm tra cập nhật";
+            }
         }
 
         private void UninstallExtension()
