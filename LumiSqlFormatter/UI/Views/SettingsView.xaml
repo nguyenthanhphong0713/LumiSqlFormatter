@@ -61,7 +61,7 @@
                             Height="26" Padding="10,2" FontSize="11" Margin="0,0,8,0"
                             ToolTip="Kiểm tra và cập nhật phiên bản mới nhất từ GitHub Releases"/>
                     <Border Background="{StaticResource SubtleSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="4" Padding="7,3" Margin="0,0,6,0" VerticalAlignment="Center">
-                        <TextBlock Text="v1.1.9" FontWeight="SemiBold" FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}"/>
+                        <TextBlock Text="v1.1.10" FontWeight="SemiBold" FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}"/>
                     </Border>
                     <Border Background="{StaticResource PrimaryBrush}" CornerRadius="4" Padding="8,3" VerticalAlignment="Center">
                         <TextBlock Text="PHONGNT" FontWeight="Bold" FontSize="10.5" Foreground="White"/>
@@ -219,7 +219,7 @@
                                                  ToolTip="Nhấn tổ hợp phím để gán (mặc định: Ctrl+Alt+R)"/>
                                     </Grid>
 
-                                    <Grid>
+                                    <Grid Margin="0,0,0,8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="112"/>
@@ -232,6 +232,21 @@
                                                  Text="{Binding QuickSnippetShortcut, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                  PreviewKeyDown="OnShortcutTextBoxPreviewKeyDown"
                                                  ToolTip="Nhấn tổ hợp phím để gán (mặc định: Ctrl+Alt+S)"/>
+                                    </Grid>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="112"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <TextBlock Text="Mở Script Object (New Tab)" FontWeight="Medium" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                            <TextBlock Text="Refresh -> Copy -> Mở tab mới (Proc/Func/Table/View)" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <TextBox Grid.Column="1" Style="{StaticResource ShortcutTextBoxStyle}"
+                                                 Text="{Binding GoToDefinitionShortcut, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 PreviewKeyDown="OnShortcutTextBoxPreviewKeyDown"
+                                                 ToolTip="Nhấn tổ hợp phím để gán (mặc định: F12)"/>
                                     </Grid>
                                 </StackPanel>
                             </Border>

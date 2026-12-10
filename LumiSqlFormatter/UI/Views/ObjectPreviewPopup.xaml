@@ -4,8 +4,8 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              mc:Ignorable="d"
-             d:DesignHeight="340" d:DesignWidth="580"
-             Width="580" Height="340"
+             d:DesignHeight="360" d:DesignWidth="660"
+             Width="660" Height="360"
              FontFamily="Segoe UI" FontSize="12">
 
     <Border x:Name="MainBorder" BorderBrush="#334155" BorderThickness="1" Background="#1E1E1E" CornerRadius="8">
@@ -37,16 +37,16 @@
                     <!-- Object Name -->
                     <TextBlock x:Name="ObjectNameText" Grid.Column="1" Text="[dbo].[MyObject]" FontFamily="Consolas, Segoe UI" FontWeight="SemiBold" FontSize="12.5" Foreground="#F8FAFC" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
 
-                    <!-- Action Buttons: Refresh, Copy, Close -->
+                    <!-- Action Buttons: Refresh, Copy, New Tab, Insert Top, Close -->
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button x:Name="RefreshButton" Click="RefreshButton_Click" Cursor="Hand" Margin="0,0,5,0" ToolTip="Làm mới nội dung mới nhất trực tiếp từ SQL Server">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
-                                    <Border x:Name="Bd" Background="#334155" BorderBrush="#475569" BorderThickness="1" CornerRadius="4" Padding="8,3">
+                                    <Border x:Name="Bd" Background="#334155" BorderBrush="#475569" BorderThickness="1" CornerRadius="4" Padding="7,3">
                                         <StackPanel Orientation="Horizontal">
                                             <Path Data="M 20,12 A 8,8 0 1 1 17.5,6.2 M 20,3 V 7 H 16"
                                                   Stroke="#E2E8F0" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                                                  Width="11" Height="11" Stretch="Uniform" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                  Width="11" Height="11" Stretch="Uniform" Margin="0,0,4,0" VerticalAlignment="Center"/>
                                             <TextBlock x:Name="RefreshButtonText" Text="Refresh" FontSize="11" FontWeight="SemiBold" Foreground="#F1F5F9" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Border>
@@ -63,10 +63,48 @@
                             </Button.Template>
                         </Button>
 
+                        <Button x:Name="NewTabButton" Click="NewTabButton_Click" Cursor="Hand" Margin="0,0,5,0" ToolTip="Refresh mới nhất -> Copy -> Mở tab Query mới (F12)">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="Bd" Background="#0078D4" BorderBrush="#0078D4" BorderThickness="1" CornerRadius="4" Padding="7,3">
+                                        <TextBlock Text="New Tab (F12)" FontSize="11" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="#106EBE"/>
+                                            <Setter TargetName="Bd" Property="BorderBrush" Value="#106EBE"/>
+                                        </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter Property="Opacity" Value="0.55"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+
+                        <Button x:Name="InsertTopButton" Click="InsertTopButton_Click" Cursor="Hand" Margin="0,0,5,0" ToolTip="Refresh mới nhất và chèn lên đầu tab hiện tại để debug">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="Bd" Background="#0D9488" BorderBrush="#0D9488" BorderThickness="1" CornerRadius="4" Padding="7,3">
+                                        <TextBlock Text="Insert Top" FontSize="11" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="#0F766E"/>
+                                            <Setter TargetName="Bd" Property="BorderBrush" Value="#0F766E"/>
+                                        </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter Property="Opacity" Value="0.55"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+
                         <Button x:Name="CopyButton" Click="CopyButton_Click" Cursor="Hand" Margin="0,0,5,0" ToolTip="Sao chép nội dung SQL vào Clipboard">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
-                                    <Border x:Name="Bd" Background="#334155" BorderBrush="#475569" BorderThickness="1" CornerRadius="4" Padding="8,3">
+                                    <Border x:Name="Bd" Background="#334155" BorderBrush="#475569" BorderThickness="1" CornerRadius="4" Padding="7,3">
                                         <TextBlock x:Name="CopyButtonText" Text="Copy" FontSize="11" FontWeight="Medium" Foreground="#E2E8F0" VerticalAlignment="Center"/>
                                     </Border>
                                     <ControlTemplate.Triggers>

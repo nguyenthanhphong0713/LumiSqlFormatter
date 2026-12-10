@@ -654,16 +654,23 @@ namespace LumiSqlFormatter.Services
 
             if (obj.Kind == DatabaseObjectKind.Table)
             {
+                string escapedLiteral = escapedFull.Replace("'", "''");
                 string tableQuery = dbPrefix +
                     $"SELECT c.column_id, c.name AS column_name, TYPE_NAME(c.user_type_id) AS data_type, " +
                     $"c.max_length, c.precision, c.scale, c.is_nullable, c.is_identity, " +
-                    $"OBJECT_DEFINITION(c.default_object_id) AS default_def, " +
-                    $"CASE WHEN ic.column_id IS NOT NULL THEN 1 ELSE 0 END AS is_pk " +
+                    $"OBJECT_DEFINITION(c.default_object_id) AS default_def " +
                     $"FROM sys.columns c " +
-                    $"LEFT JOIN sys.indexes i ON i.object_id = c.object_id AND i.is_primary_key = 1 " +
-                    $"LEFT JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id AND ic.column_id = c.column_id " +
-                    $"WHERE c.object_id = OBJECT_ID(N'{escapedFull.Replace("'", "''")}') " +
-                    $"ORDER BY c.column_id;";
+                    $"WHERE c.object_id = OBJECT_ID(N'{escapedLiteral}') " +
+                    $"ORDER BY c.column_id; " +
+                    $"SELECT i.name AS index_name, i.type_desc, i.is_primary_key, i.is_unique, " +
+                    $"ISNULL(ds.name, N'PRIMARY') AS filegroup_name, " +
+                    $"c.name AS column_name, ic.is_descending_key, ic.is_included_column, ic.key_ordinal, ic.index_column_id " +
+                    $"FROM sys.indexes i " +
+                    $"INNER JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id " +
+                    $"INNER JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id " +
+                    $"LEFT JOIN sys.data_spaces ds ON ds.data_space_id = i.data_space_id " +
+                    $"WHERE i.object_id = OBJECT_ID(N'{escapedLiteral}') AND i.index_id > 0 AND i.is_hypothetical = 0 " +
+                    $"ORDER BY i.is_primary_key DESC, i.index_id, ic.is_included_column, ic.key_ordinal, ic.index_column_id;";
 
                 var ds = ExecuteQueryDataSet(connInfo, tableQuery, out string err);
                 if (ds == null || ds.Tables.Count == 0)
@@ -675,8 +682,18 @@ namespace LumiSqlFormatter.Services
                     };
                 }
 
-                DataTable colTable = ds.Tables[ds.Tables.Count - 1];
-                if (colTable.Rows.Count == 0)
+                // Locate the column table (has column_name) and optional index table (has index_name)
+                DataTable colTable = null;
+                DataTable idxTable = null;
+                foreach (DataTable dt in ds.Tables)
+                {
+                    if (dt.Columns.Contains("column_name") && dt.Columns.Contains("data_type"))
+                        colTable = dt;
+                    else if (dt.Columns.Contains("index_name"))
+                        idxTable = dt;
+                }
+
+                if (colTable == null || colTable.Rows.Count == 0)
                 {
                     return new ObjectPreviewResult
                     {
@@ -689,7 +706,6 @@ namespace LumiSqlFormatter.Services
                 sb.AppendLine($"CREATE TABLE {escapedFull}");
                 sb.AppendLine("(");
 
-                var pkCols = new List<string>();
                 for (int i = 0; i < colTable.Rows.Count; i++)
                 {
                     DataRow r = colTable.Rows[i];
@@ -701,12 +717,6 @@ namespace LumiSqlFormatter.Services
                     bool isNullable = Convert.ToBoolean(r["is_nullable"]);
                     bool isIdentity = Convert.ToBoolean(r["is_identity"]);
                     string defaultDef = r["default_def"] == DBNull.Value ? null : r["default_def"].ToString();
-                    bool isPk = Convert.ToInt32(r["is_pk"]) == 1;
-
-                    if (isPk)
-                    {
-                        pkCols.Add($"[{colName}]");
-                    }
 
                     string formattedType = FormatSqlDataType(dataType, maxLen, prec, scale);
                     string line = $"    [{colName}] {formattedType}";
@@ -716,19 +726,79 @@ namespace LumiSqlFormatter.Services
                     if (!string.IsNullOrWhiteSpace(defaultDef))
                         line += $" DEFAULT {defaultDef}";
 
-                    bool hasComma = (i < colTable.Rows.Count - 1) || pkCols.Count > 0;
-                    sb.AppendLine(hasComma ? line + "," : line);
+                    sb.AppendLine(i < colTable.Rows.Count - 1 ? line + "," : line);
                 }
+                sb.AppendLine(")");
 
-                if (pkCols.Count > 0)
+                var pkCols = new List<string>();
+                int indexCount = 0;
+
+                if (idxTable != null && idxTable.Rows.Count > 0)
                 {
-                    sb.AppendLine($"    CONSTRAINT [PK_{obj.Name}] PRIMARY KEY ({string.Join(", ", pkCols)})");
+                    // Group index rows by index_name preserving order
+                    var indexOrder = new List<string>();
+                    var indexGroups = new Dictionary<string, List<DataRow>>(StringComparer.OrdinalIgnoreCase);
+                    foreach (DataRow r in idxTable.Rows)
+                    {
+                        string idxName = r["index_name"]?.ToString();
+                        if (string.IsNullOrEmpty(idxName))
+                            continue;
+                        if (!indexGroups.TryGetValue(idxName, out var list))
+                        {
+                            list = new List<DataRow>();
+                            indexGroups[idxName] = list;
+                            indexOrder.Add(idxName);
+                        }
+                        list.Add(r);
+                    }
+
+                    foreach (string idxName in indexOrder)
+                    {
+                        var rows = indexGroups[idxName];
+                        var first = rows[0];
+                        bool isPk = Convert.ToBoolean(first["is_primary_key"]);
+                        bool isUnique = Convert.ToBoolean(first["is_unique"]);
+                        string typeDesc = first["type_desc"]?.ToString() ?? "NONCLUSTERED";
+                        string fg = first["filegroup_name"]?.ToString() ?? "PRIMARY";
+
+                        var keyCols = new List<string>();
+                        var includeCols = new List<string>();
+                        foreach (var r in rows)
+                        {
+                            string cName = r["column_name"].ToString();
+                            bool isIncluded = Convert.ToBoolean(r["is_included_column"]);
+                            bool isDesc = Convert.ToBoolean(r["is_descending_key"]);
+                            if (isIncluded)
+                            {
+                                includeCols.Add($"[{cName}]");
+                            }
+                            else
+                            {
+                                keyCols.Add(isDesc ? $"[{cName}] DESC" : $"[{cName}]");
+                                if (isPk) pkCols.Add($"[{cName}]");
+                            }
+                        }
+
+                        if (isPk)
+                        {
+                            sb.AppendLine("GO");
+                            sb.AppendLine($"ALTER TABLE {escapedFull} ADD CONSTRAINT [{idxName}] PRIMARY KEY {typeDesc} ({string.Join(", ", keyCols)}) ON [{fg}]");
+                            sb.AppendLine("GO");
+                        }
+                        else
+                        {
+                            indexCount++;
+                            string uniqueKeyword = isUnique ? "UNIQUE " : string.Empty;
+                            string includePart = includeCols.Count > 0 ? $" INCLUDE ({string.Join(", ", includeCols)})" : string.Empty;
+                            sb.AppendLine($"CREATE {uniqueKeyword}{typeDesc} INDEX [{idxName}] ON {escapedFull} ({string.Join(", ", keyCols)}){includePart} ON [{fg}]");
+                        }
+                    }
                 }
 
-                sb.Append(");");
-
-                string summary = $"{colTable.Rows.Count} columns" + (pkCols.Count > 0 ? $" • PK: {string.Join(", ", pkCols)}" : "");
-                obj.CachedDefinition = sb.ToString();
+                string summary = $"{colTable.Rows.Count} columns" +
+                    (pkCols.Count > 0 ? $" • PK: {string.Join(", ", pkCols)}" : "") +
+                    (indexCount > 0 ? $" • {indexCount} indexes" : "");
+                obj.CachedDefinition = sb.ToString().TrimEnd();
                 obj.CachedSummary = summary;
                 obj.DefinitionFetchedAt = DateTime.Now;
 

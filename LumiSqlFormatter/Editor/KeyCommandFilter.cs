@@ -69,6 +69,8 @@ namespace LumiSqlFormatter.Editor
             // Initialize Object Definition Preview Popup (Redgate-style hover preview)
             _objectPreviewContent = new ObjectPreviewPopup();
             _objectPreviewContent.RefreshRequested += OnObjectPreviewRefreshRequested;
+            _objectPreviewContent.OpenInNewTabRequested += OnObjectPreviewOpenInNewTabRequested;
+            _objectPreviewContent.InsertAtTopRequested += OnObjectPreviewInsertAtTopRequested;
             _objectPreviewContent.CloseRequested += (s, e) => CloseObjectPreviewPopup();
             _objectPreviewContent.MouseEnter += (s, e) => _hoverCloseTimer?.Stop();
             _objectPreviewContent.MouseLeave += (s, e) => _hoverCloseTimer?.Start();
@@ -179,6 +181,34 @@ namespace LumiSqlFormatter.Editor
                     e.Handled = true;
                     OpenQuickSnippetCreator();
                     return;
+                }
+
+                // Check for GoToDefinition / Open Object Script in New Tab shortcut (default: F12)
+                if (ShortcutHelper.Matches(e, _settingsService.Settings.GoToDefinitionShortcut))
+                {
+                    if (_objectPreviewPopup.IsOpen && _objectPreviewContent.CurrentObject != null)
+                    {
+                        e.Handled = true;
+                        _ = OpenObjectInNewTabAsync(_objectPreviewContent.CurrentObject);
+                        return;
+                    }
+
+                    if (TryGetIdentifierAtBufferPosition(_textView.Caret.Position.BufferPosition, out string caretToken, out _))
+                    {
+                        if (DatabaseMetadataCacheService.Instance.TryGetDatabaseObject(caretToken, out var caretObj) ||
+                            TryGetQualifiedFallback(caretToken, out caretObj))
+                        {
+                            e.Handled = true;
+                            _ = OpenObjectInNewTabAsync(caretObj);
+                            return;
+                        }
+                        else if (!_parsingService.TryGetWordInfo(caretToken, out _, out _))
+                        {
+                            e.Handled = true;
+                            _ = ResolveAndOpenInNewTabAsync(caretToken);
+                            return;
+                        }
+                    }
                 }
             }
             catch (Exception)
@@ -348,6 +378,149 @@ namespace LumiSqlFormatter.Editor
             }
         }
 
+        private async void OnObjectPreviewOpenInNewTabRequested(object sender, EventArgs e)
+        {
+            var obj = _objectPreviewContent.CurrentObject;
+            if (obj != null)
+            {
+                await OpenObjectInNewTabAsync(obj);
+            }
+        }
+
+        private async void OnObjectPreviewInsertAtTopRequested(object sender, EventArgs e)
+        {
+            var obj = _objectPreviewContent.CurrentObject;
+            if (obj != null)
+            {
+                await InsertObjectAtTopAsync(obj);
+            }
+        }
+
+        private async System.Threading.Tasks.Task ResolveAndOpenInNewTabAsync(string token)
+        {
+            if (DatabaseMetadataCacheService.Instance.CachedObjectsCount == 0)
+                await DatabaseMetadataCacheService.Instance.RefreshCacheAsync(false);
+            else
+                await DatabaseMetadataCacheService.Instance.CheckAndRefreshIfDatabaseChangedAsync();
+
+            if (DatabaseMetadataCacheService.Instance.TryGetDatabaseObject(token, out var obj) ||
+                TryGetQualifiedFallback(token, out obj))
+            {
+                await OpenObjectInNewTabAsync(obj);
+            }
+        }
+
+        private async System.Threading.Tasks.Task OpenObjectInNewTabAsync(DatabaseObjectInfo obj)
+        {
+            if (obj == null)
+                return;
+
+            try
+            {
+                var theme = _settingsService.Settings?.SnippetTheme ?? SnippetTheme.Dark;
+                if (_objectPreviewPopup.IsOpen && _objectPreviewContent.CurrentObject == obj)
+                {
+                    _objectPreviewContent.SetLoading(obj, theme);
+                }
+
+                // 1. Refresh latest definition directly from SQL Server
+                var result = await DatabaseMetadataCacheService.Instance.GetObjectPreviewAsync(obj, forceRefresh: true);
+                if (result == null || !result.Success || string.IsNullOrEmpty(result.Definition))
+                {
+                    if (_objectPreviewPopup.IsOpen && _objectPreviewContent.CurrentObject == obj)
+                    {
+                        _objectPreviewContent.SetPreviewResult(obj, result, theme);
+                    }
+                    return;
+                }
+
+                string sql = result.Definition;
+
+                await Microsoft.VisualStudio.Shell.ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                CloseObjectPreviewPopup();
+
+                // 2. Copy to Clipboard
+                try { Clipboard.SetText(sql); } catch { }
+
+                // 3. Open New Query Tab in SSMS (preserving active connection) and insert SQL
+                var dte = Microsoft.VisualStudio.Shell.Package.GetGlobalService(typeof(EnvDTE.DTE)) as EnvDTE.DTE;
+                if (dte != null)
+                {
+                    try
+                    {
+                        dte.ExecuteCommand("File.NewQuery");
+                    }
+                    catch
+                    {
+                        dte.ItemOperations?.NewFile("General\\Text File", string.Empty, EnvDTE.Constants.vsViewKindTextView);
+                    }
+
+                    // Give the newly created view a brief moment to become ActiveDocument if needed
+                    var textDoc = dte.ActiveDocument?.Object("TextDocument") as EnvDTE.TextDocument;
+                    if (textDoc != null)
+                    {
+                        var editPoint = textDoc.StartPoint.CreateEditPoint();
+                        editPoint.Insert(sql + Environment.NewLine);
+                        textDoc.Selection.StartOfDocument();
+                    }
+                    else if (CurrentActiveTextView != null && CurrentActiveTextView != _textView)
+                    {
+                        using (var edit = CurrentActiveTextView.TextBuffer.CreateEdit())
+                        {
+                            edit.Insert(0, sql + Environment.NewLine);
+                            edit.Apply();
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private async System.Threading.Tasks.Task InsertObjectAtTopAsync(DatabaseObjectInfo obj)
+        {
+            if (obj == null || _textView.IsClosed)
+                return;
+
+            try
+            {
+                var theme = _settingsService.Settings?.SnippetTheme ?? SnippetTheme.Dark;
+                if (_objectPreviewPopup.IsOpen && _objectPreviewContent.CurrentObject == obj)
+                {
+                    _objectPreviewContent.SetLoading(obj, theme);
+                }
+
+                var result = await DatabaseMetadataCacheService.Instance.GetObjectPreviewAsync(obj, forceRefresh: true);
+                if (result == null || !result.Success || string.IsNullOrEmpty(result.Definition))
+                {
+                    if (_objectPreviewPopup.IsOpen && _objectPreviewContent.CurrentObject == obj)
+                    {
+                        _objectPreviewContent.SetPreviewResult(obj, result, theme);
+                    }
+                    return;
+                }
+
+                await Microsoft.VisualStudio.Shell.ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                CloseObjectPreviewPopup();
+
+                string block = result.Definition.TrimEnd() + Environment.NewLine + "GO" + Environment.NewLine + Environment.NewLine;
+                using (var edit = _textView.TextBuffer.CreateEdit())
+                {
+                    edit.Insert(0, block);
+                    edit.Apply();
+                }
+
+                var topPoint = new SnapshotPoint(_textView.TextSnapshot, 0);
+                _textView.Caret.MoveTo(topPoint);
+                _textView.ViewScroller.EnsureSpanVisible(new SnapshotSpan(topPoint, 0));
+                _textView.VisualElement.Focus();
+            }
+            catch
+            {
+            }
+        }
+
         private async System.Threading.Tasks.Task ShowObjectPreviewAsync(DatabaseObjectInfo obj, SnapshotSpan span, bool forceRefresh)
         {
             try
@@ -421,34 +594,54 @@ namespace LumiSqlFormatter.Editor
                 if (!bufferPos.HasValue)
                     return false;
 
-                var snapshot = _textView.TextSnapshot;
-                int pos = bufferPos.Value.Position;
-                if (pos >= snapshot.Length)
-                    return false;
-
-                int start = pos;
-                while (start > 0 && IsSqlObjectChar(snapshot[start - 1]))
-                {
-                    start--;
-                }
-
-                int end = pos;
-                while (end < snapshot.Length && IsSqlObjectChar(snapshot[end]))
-                {
-                    end++;
-                }
-
-                if (end <= start)
-                    return false;
-
-                span = new SnapshotSpan(snapshot, start, end - start);
-                token = span.GetText().Trim('.');
-                return !string.IsNullOrEmpty(token);
+                return TryGetIdentifierAtBufferPosition(bufferPos.Value, out token, out span);
             }
             catch
             {
                 return false;
             }
+        }
+
+        private static bool TryGetIdentifierAtBufferPosition(SnapshotPoint bufferPos, out string token, out SnapshotSpan span)
+        {
+            token = null;
+            span = default(SnapshotSpan);
+
+            var snapshot = bufferPos.Snapshot;
+            int pos = bufferPos.Position;
+            if (snapshot.Length == 0)
+                return false;
+
+            if (pos >= snapshot.Length || !IsSqlObjectChar(snapshot[pos]))
+            {
+                if (pos > 0 && IsSqlObjectChar(snapshot[pos - 1]))
+                {
+                    pos--;
+                }
+                else
+                {
+                    return false;
+                }
+            }
+
+            int start = pos;
+            while (start > 0 && IsSqlObjectChar(snapshot[start - 1]))
+            {
+                start--;
+            }
+
+            int end = pos;
+            while (end < snapshot.Length && IsSqlObjectChar(snapshot[end]))
+            {
+                end++;
+            }
+
+            if (end <= start)
+                return false;
+
+            span = new SnapshotSpan(snapshot, start, end - start);
+            token = span.GetText().Trim('.');
+            return !string.IsNullOrEmpty(token);
         }
 
         private static bool IsSqlObjectChar(char c)

@@ -12,6 +12,8 @@ namespace LumiSqlFormatter.UI.Views
     public partial class ObjectPreviewPopup : UserControl
     {
         public event EventHandler RefreshRequested;
+        public event EventHandler OpenInNewTabRequested;
+        public event EventHandler InsertAtTopRequested;
         public event EventHandler CloseRequested;
 
         public DatabaseObjectInfo CurrentObject { get; private set; }
@@ -42,6 +44,8 @@ namespace LumiSqlFormatter.UI.Views
             SummaryText.Text = $"{obj.TypeDisplayName} • Đang tải từ database...";
             SourceStatusText.Text = "Loading...";
             RefreshButton.IsEnabled = false;
+            NewTabButton.IsEnabled = false;
+            InsertTopButton.IsEnabled = false;
             _rawDefinition = string.Empty;
             SetSqlDocument("-- Đang tải nội dung đối tượng từ SQL Server...");
         }
@@ -51,6 +55,8 @@ namespace LumiSqlFormatter.UI.Views
             CurrentObject = obj;
             ApplyTheme(theme, obj);
             RefreshButton.IsEnabled = true;
+            NewTabButton.IsEnabled = true;
+            InsertTopButton.IsEnabled = true;
 
             ObjectNameText.Text = $"[{obj.Schema}].[{obj.Name}]";
             TypeBadgeText.Text = obj.TypeBadge;
@@ -231,6 +237,16 @@ namespace LumiSqlFormatter.UI.Views
         private void RefreshButton_Click(object sender, RoutedEventArgs e)
         {
             RefreshRequested?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void NewTabButton_Click(object sender, RoutedEventArgs e)
+        {
+            OpenInNewTabRequested?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void InsertTopButton_Click(object sender, RoutedEventArgs e)
+        {
+            InsertAtTopRequested?.Invoke(this, EventArgs.Empty);
         }
 
         private void CopyButton_Click(object sender, RoutedEventArgs e)

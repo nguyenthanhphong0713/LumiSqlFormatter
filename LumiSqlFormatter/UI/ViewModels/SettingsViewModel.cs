@@ -39,6 +39,7 @@ namespace LumiSqlFormatter.UI.ViewModels
         private string _editingShortcut;
         private string _editingDescription;
         private string _editingTemplate;
+        private string _goToDefinitionShortcut;
 
         public bool EnableAutoCapitalize
         {
@@ -160,6 +161,12 @@ namespace LumiSqlFormatter.UI.ViewModels
         {
             get => _quickSnippetShortcut;
             set => SetProperty(ref _quickSnippetShortcut, value);
+        }
+
+        public string GoToDefinitionShortcut
+        {
+            get => _goToDefinitionShortcut;
+            set => SetProperty(ref _goToDefinitionShortcut, value);
         }
 
         public SnippetTheme SnippetTheme
@@ -337,6 +344,7 @@ namespace LumiSqlFormatter.UI.ViewModels
             _formatLowercaseShortcut = !string.IsNullOrWhiteSpace(currentSettings.FormatLowercaseShortcut) ? currentSettings.FormatLowercaseShortcut : "Ctrl+Alt+L";
             _refreshDbCacheShortcut = !string.IsNullOrWhiteSpace(currentSettings.RefreshDbCacheShortcut) ? currentSettings.RefreshDbCacheShortcut : "Ctrl+Alt+R";
             _quickSnippetShortcut = !string.IsNullOrWhiteSpace(currentSettings.QuickSnippetShortcut) ? currentSettings.QuickSnippetShortcut : "Ctrl+Alt+S";
+            _goToDefinitionShortcut = !string.IsNullOrWhiteSpace(currentSettings.GoToDefinitionShortcut) ? currentSettings.GoToDefinitionShortcut : "F12";
 
             // Initialize commands
             SaveSettingsCommand = new RelayCommand(SaveSettings);
@@ -405,7 +413,8 @@ namespace LumiSqlFormatter.UI.ViewModels
                 FormatUppercaseShortcut = FormatUppercaseShortcut,
                 FormatLowercaseShortcut = FormatLowercaseShortcut,
                 RefreshDbCacheShortcut = RefreshDbCacheShortcut,
-                QuickSnippetShortcut = QuickSnippetShortcut
+                QuickSnippetShortcut = QuickSnippetShortcut,
+                GoToDefinitionShortcut = GoToDefinitionShortcut
             };
 
             _settingsService.SaveSettings(settings);

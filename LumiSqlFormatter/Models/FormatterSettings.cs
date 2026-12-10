@@ -31,6 +31,7 @@ namespace LumiSqlFormatter.Models
         public string FormatLowercaseShortcut { get; set; } = "Ctrl+Alt+L";
         public string RefreshDbCacheShortcut { get; set; } = "Ctrl+Alt+R";
         public string QuickSnippetShortcut { get; set; } = "Ctrl+Alt+S";
+        public string GoToDefinitionShortcut { get; set; } = "F12";
 
         public FormatterSettings Clone()
         {
@@ -48,7 +49,8 @@ namespace LumiSqlFormatter.Models
                 FormatUppercaseShortcut = this.FormatUppercaseShortcut,
                 FormatLowercaseShortcut = this.FormatLowercaseShortcut,
                 RefreshDbCacheShortcut = this.RefreshDbCacheShortcut,
-                QuickSnippetShortcut = this.QuickSnippetShortcut
+                QuickSnippetShortcut = this.QuickSnippetShortcut,
+                GoToDefinitionShortcut = this.GoToDefinitionShortcut
             };
         }
     }
