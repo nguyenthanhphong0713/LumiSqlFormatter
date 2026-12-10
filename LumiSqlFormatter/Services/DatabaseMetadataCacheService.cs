@@ -51,6 +51,17 @@ namespace LumiSqlFormatter.Services
                 }
             }
         }
+
+        public int CachedObjectsCount
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return _cachedObjects.Count;
+                }
+            }
+        }
         public DateTime? LastRefreshedTime { get; private set; }
         public bool IsRefreshing { get; private set; }
 

@@ -34,6 +34,7 @@ namespace LumiSqlFormatter.Editor
         private Point _lastMousePoint;
         private DatabaseObjectInfo _pendingHoverObject;
         private SnapshotSpan? _pendingHoverSpan;
+        private string _pendingHoverToken;
 
         public static KeyCommandFilter CurrentActiveFilter { get; private set; }
         public static IWpfTextView CurrentActiveTextView => CurrentActiveFilter?._textView;
@@ -75,19 +76,21 @@ namespace LumiSqlFormatter.Editor
             _objectPreviewPopup = new Popup
             {
                 Child = _objectPreviewContent,
-                StaysOpen = false,
+                StaysOpen = true,
                 AllowsTransparency = true,
                 Placement = PlacementMode.Relative
             };
 
-            _hoverDwellTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(380) };
+            _hoverDwellTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
             _hoverDwellTimer.Tick += OnHoverDwellTimerTick;
 
-            _hoverCloseTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+            _hoverCloseTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
             _hoverCloseTimer.Tick += OnHoverCloseTimerTick;
 
-            _textView.VisualElement.MouseMove += OnTextViewMouseMove;
+            _textView.VisualElement.PreviewMouseMove += OnTextViewMouseMove;
             _textView.VisualElement.MouseLeave += OnTextViewMouseLeave;
+            _textView.VisualElement.PreviewMouseDown += OnTextViewPreviewMouseDown;
+            _textView.LostAggregateFocus += OnTextViewLostAggregateFocus;
         }
 
         public static void FormatTextView(IWpfTextView textView, BatchFormatMode mode)
@@ -195,13 +198,31 @@ namespace LumiSqlFormatter.Editor
                 if (_textView != null && _textView.VisualElement != null)
                 {
                     _textView.VisualElement.PreviewKeyDown -= OnTextViewPreviewKeyDown;
-                    _textView.VisualElement.MouseMove -= OnTextViewMouseMove;
+                    _textView.VisualElement.PreviewMouseMove -= OnTextViewMouseMove;
                     _textView.VisualElement.MouseLeave -= OnTextViewMouseLeave;
+                    _textView.VisualElement.PreviewMouseDown -= OnTextViewPreviewMouseDown;
+                    _textView.LostAggregateFocus -= OnTextViewLostAggregateFocus;
                     _textView.Closed -= OnTextViewClosed;
                 }
             }
             catch (Exception)
             {
+            }
+        }
+
+        private void OnTextViewPreviewMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (_objectPreviewPopup.IsOpen && !_objectPreviewContent.IsMouseOver)
+            {
+                CloseObjectPreviewPopup();
+            }
+        }
+
+        private void OnTextViewLostAggregateFocus(object sender, EventArgs e)
+        {
+            if (_objectPreviewPopup.IsOpen && !_objectPreviewContent.IsMouseOver)
+            {
+                _hoverCloseTimer?.Start();
             }
         }
 
@@ -219,29 +240,46 @@ namespace LumiSqlFormatter.Editor
 
             _lastMousePoint = pt;
 
-            if (TryGetObjectAtVisualPoint(pt, out var dbObj, out var span))
+            if (TryGetIdentifierAtVisualPoint(pt, out string token, out var span))
             {
-                _hoverCloseTimer.Stop();
-                if (_objectPreviewPopup.IsOpen && _objectPreviewContent.CurrentObject != null &&
-                    string.Equals(_objectPreviewContent.CurrentObject.FullName, dbObj.FullName, StringComparison.OrdinalIgnoreCase))
+                if (DatabaseMetadataCacheService.Instance.TryGetDatabaseObject(token, out var dbObj) ||
+                    TryGetQualifiedFallback(token, out dbObj))
                 {
+                    _hoverCloseTimer.Stop();
+                    if (_objectPreviewPopup.IsOpen && _objectPreviewContent.CurrentObject != null &&
+                        string.Equals(_objectPreviewContent.CurrentObject.FullName, dbObj.FullName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return;
+                    }
+
+                    _pendingHoverObject = dbObj;
+                    _pendingHoverSpan = span;
+                    _pendingHoverToken = token;
+                    _hoverDwellTimer.Stop();
+                    _hoverDwellTimer.Start();
                     return;
                 }
 
-                _pendingHoverObject = dbObj;
-                _pendingHoverSpan = span;
-                _hoverDwellTimer.Stop();
-                _hoverDwellTimer.Start();
-            }
-            else
-            {
-                _hoverDwellTimer.Stop();
-                _pendingHoverObject = null;
-                _pendingHoverSpan = null;
-                if (_objectPreviewPopup.IsOpen && !_objectPreviewContent.IsMouseOver)
+                // Cache might be empty or DB switched -> trigger background check & still allow dwell to re-check
+                if (!_parsingService.TryGetWordInfo(token, out _, out _))
                 {
-                    _hoverCloseTimer.Start();
+                    _ = DatabaseMetadataCacheService.Instance.CheckAndRefreshIfDatabaseChangedAsync();
+                    _pendingHoverObject = null;
+                    _pendingHoverSpan = span;
+                    _pendingHoverToken = token;
+                    _hoverDwellTimer.Stop();
+                    _hoverDwellTimer.Start();
+                    return;
                 }
+            }
+
+            _hoverDwellTimer.Stop();
+            _pendingHoverObject = null;
+            _pendingHoverSpan = null;
+            _pendingHoverToken = null;
+            if (_objectPreviewPopup.IsOpen && !_objectPreviewContent.IsMouseOver)
+            {
+                _hoverCloseTimer.Start();
             }
         }
 
@@ -268,7 +306,28 @@ namespace LumiSqlFormatter.Editor
             _hoverDwellTimer.Stop();
             var obj = _pendingHoverObject;
             var span = _pendingHoverSpan;
-            if (obj == null || !span.HasValue || _textView.IsClosed)
+            var token = _pendingHoverToken;
+            if (!span.HasValue || _textView.IsClosed)
+                return;
+
+            if (obj == null && !string.IsNullOrEmpty(token))
+            {
+                if (DatabaseMetadataCacheService.Instance.CachedObjectsCount == 0)
+                {
+                    await DatabaseMetadataCacheService.Instance.RefreshCacheAsync(false);
+                }
+                else
+                {
+                    await DatabaseMetadataCacheService.Instance.CheckAndRefreshIfDatabaseChangedAsync();
+                }
+
+                if (!DatabaseMetadataCacheService.Instance.TryGetDatabaseObject(token, out obj))
+                {
+                    TryGetQualifiedFallback(token, out obj);
+                }
+            }
+
+            if (obj == null || _textView.IsClosed)
                 return;
 
             await ShowObjectPreviewAsync(obj, span.Value, forceRefresh: false);
@@ -302,7 +361,7 @@ namespace LumiSqlFormatter.Editor
 
                 _objectPreviewPopup.PlacementTarget = _textView.VisualElement;
                 _objectPreviewPopup.HorizontalOffset = Math.Max(0, bounds.Left - _textView.ViewportLeft);
-                _objectPreviewPopup.VerticalOffset = Math.Max(0, bounds.Bottom - _textView.ViewportTop + 6);
+                _objectPreviewPopup.VerticalOffset = Math.Max(0, bounds.Bottom - _textView.ViewportTop + 24);
 
                 _objectPreviewContent.SetLoading(obj, theme);
                 _objectPreviewPopup.IsOpen = true;
@@ -329,9 +388,24 @@ namespace LumiSqlFormatter.Editor
             }
         }
 
-        private bool TryGetObjectAtVisualPoint(Point visualPoint, out DatabaseObjectInfo obj, out SnapshotSpan span)
+        private static bool TryGetQualifiedFallback(string token, out DatabaseObjectInfo obj)
         {
             obj = null;
+            if (string.IsNullOrEmpty(token))
+                return false;
+
+            int dotIdx = token.LastIndexOf('.');
+            if (dotIdx >= 0 && dotIdx < token.Length - 1)
+            {
+                string lastPart = token.Substring(dotIdx + 1);
+                return DatabaseMetadataCacheService.Instance.TryGetDatabaseObject(lastPart, out obj);
+            }
+            return false;
+        }
+
+        private bool TryGetIdentifierAtVisualPoint(Point visualPoint, out string token, out SnapshotSpan span)
+        {
+            token = null;
             span = default(SnapshotSpan);
 
             try
@@ -352,7 +426,6 @@ namespace LumiSqlFormatter.Editor
                 if (pos >= snapshot.Length)
                     return false;
 
-                // Expand left/right across identifier characters including dots and brackets for schema.object
                 int start = pos;
                 while (start > 0 && IsSqlObjectChar(snapshot[start - 1]))
                 {
@@ -369,27 +442,13 @@ namespace LumiSqlFormatter.Editor
                     return false;
 
                 span = new SnapshotSpan(snapshot, start, end - start);
-                string token = span.GetText().Trim('.');
-                if (string.IsNullOrEmpty(token))
-                    return false;
-
-                if (DatabaseMetadataCacheService.Instance.TryGetDatabaseObject(token, out obj))
-                    return true;
-
-                // If qualified (e.g. alias.TableName), try the last segment if not found as schema.object
-                int dotIdx = token.LastIndexOf('.');
-                if (dotIdx >= 0 && dotIdx < token.Length - 1)
-                {
-                    string lastPart = token.Substring(dotIdx + 1);
-                    if (DatabaseMetadataCacheService.Instance.TryGetDatabaseObject(lastPart, out obj))
-                        return true;
-                }
+                token = span.GetText().Trim('.');
+                return !string.IsNullOrEmpty(token);
             }
             catch
             {
+                return false;
             }
-
-            return false;
         }
 
         private static bool IsSqlObjectChar(char c)
